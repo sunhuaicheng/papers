@@ -100,8 +100,11 @@ with sync_playwright() as pw:
  assert '私有同步' in p.inner_text('#reader')
  p.click('#add')
  assert 'sunhuaicheng/papers-private' in p.input_value('#prompt')
+ assert '仅使用自定义连接器 GitHub Papers' in p.input_value('#prompt')
+ assert '禁止改用内置 GitHub' in p.input_value('#prompt')
  p.select_option('#delivery','local')
  assert '禁止调用 GitHub' in p.input_value('#prompt')
+ assert 'GitHub Papers' not in p.input_value('#prompt')
  assert not errors,errors
  print('Verified private and local prompts, encrypted 18-section fixture on second device')
  browser.close()

@@ -13,7 +13,10 @@
 
 1. 用 sunhuaicheng 账号[新建 papers-private](https://github.com/new?name=papers-private&visibility=private)，确认 Private，勾选 Add README，默认分支 main。只存放允许同步的讲义。
 2. 创建[书架只读令牌](https://github.com/settings/personal-access-tokens/new?name=Paper-Shelf-reader&target_name=sunhuaicheng&contents=read&expires_in=90)。选择 Only select repositories，仅选 papers-private，Contents 为 Read-only。直接存入 [papers 的 Actions secret](https://github.com/sunhuaicheng/papers/settings/secrets/actions/new)，名称为 SHELF_READ_TOKEN。保留原 SHELF_PASSWORD。
-3. 在 Biomni 的 Settings → Connectors 中给 GitHub 连接授权访问这个私有仓库，确认可以查看仓库详情、读取文件和创建文件。如果界面提供 Personal access token，可用[另一枚独立写入令牌](https://github.com/settings/personal-access-tokens/new?name=Biomni-private-lectures&target_name=sunhuaicheng&contents=write&expires_in=90)，同样只选 papers-private，Contents 为 Read and write。写入令牌只填在 Biomni 授权窗口。请勿在对话、代码或工作流输入里填写密钥。无法获得写权限时可[手动上传 JSON](https://github.com/sunhuaicheng/papers-private/upload/main/papers)。
+3. 在 [Biomni](https://biomni.phylo.bio/) 的 Settings → Connectors → Add custom connector 中添加专用连接。需要工作区管理员或所有者权限。
+   - Name 填 `GitHub Papers`，Server URL 填 `https://api.githubcopilot.com/mcp/`，Authentication 选 Personal access token。
+   - 用 sunhuaicheng 创建[独立写入令牌](https://github.com/settings/personal-access-tokens/new?name=Biomni-Papers&target_name=sunhuaicheng&contents=write&expires_in=90)，Only select repositories 仅选 papers-private，Contents 选 Read and write。保存并启用连接器，点 Connect，只在授权窗口粘贴令牌。不要把令牌发到聊天中或替换 SHELF_READ_TOKEN。
+   - 在 Tools 中确认可用 search_repositories、get_file_contents 和 create_or_update_file。令牌权限覆盖整个所选仓库，目录限制由发布指令约定。首次使用先让 Biomni 仅用 GitHub Papers 读取 main 分支的 papers/README.md，不显示正文，不写入。读取成功只能确认读权限。连接不可用时可[手动上传 JSON](https://github.com/sunhuaicheng/papers-private/upload/main/papers)。
 4. 在 Biomni 更新 [publish-lecture](biomni/publish-lecture/SKILL.md) 后使用新任务。已有讲义无需重新精读，可以直接将完整 JSON 保存到私有仓库 main 分支 papers/ 目录。使用小写英文、数字和连字符命名，文件不能大于 2 MB。导入接受 ready、private 或 local。未核查的草稿不要放入这个目录。
 5. 在[工作流](https://github.com/sunhuaicheng/papers/actions/workflows/pages.yml) 点 Run workflow，选择 main。成功后重新打开书架，页脚会显示“私有书架已连接”，添加文献时默认生成私有同步指令，也可切回仅本机。原有本机讲义不会自动上传。
 6. 北京时间每日 08:17 完整刷新，其他小时的第 17 分钟检查最近 90 分钟内的推送。GitHub 定时任务可能延迟。密钥过期或权限失效后请更新并重新运行。若尚未设置读取令牌，书架只显示本机导入和文献发现。删除令牌后再次构建也会回到此模式。
