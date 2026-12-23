@@ -1,43 +1,31 @@
-# Paper Shelf · 指定论文精读书架
+# Paper Shelf · 文献发现和精读书架
 
-在 Biomni Web 指定一篇论文，使用原版 [literature-to-lecture](https://github.com/Hronrad/literature-to-lecture/tree/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f) 精读。用附带的 publish-lecture 整理成中文网页讲义，默认下载到本机，或明确选择公开并借助 Biomni 的 GitHub 连接器写入 [sunhuaicheng/papers](https://github.com/sunhuaicheng/papers)。GitHub Actions 只构建书架和部署 Pages，不会调用 Biomni API 或自动搜索新论文。
+[打开书架](https://sunhuaicheng.github.io/papers/) · [构建与手动刷新](https://github.com/sunhuaicheng/papers/actions/workflows/pages.yml)
 
-## 打开书架
+## 使用
 
-[在线书架](https://sunhuaicheng.github.io/papers/) · [讲义目录](papers/) · [构建记录](https://github.com/sunhuaicheng/papers/actions)
+打开网站并解锁。文献发现支持搜索、来源和方向筛选，可按相关性或发表日期排列。点击原文标题查看来源，点击「待精读」加入本机列表。点击「Biomni 精读」会填入来源链接，复制指令后粘贴到 Biomni Web。必要时自己附上有权使用的全文。下载生成的讲义 JSON，回到「添加文献」导入。日常采集无需大模型密钥，也不会自动发起精读。
 
-首次启用时，在 [Pages 设置](https://github.com/sunhuaicheng/papers/settings/pages) 将 Source 选择为 **GitHub Actions**，再到 [Build reading shelf](https://github.com/sunhuaicheng/papers/actions/workflows/pages.yml) 点 Run workflow，分支选 main。以后提交讲义会自动构建，无需手工更新目录。
+使用 Biomni 时，在 Skills 中分别添加 [literature-to-lecture](https://github.com/Hronrad/literature-to-lecture) 和 [publish-lecture](biomni/publish-lecture/SKILL.md)，在论文项目中附加两项技能。只使用仅本机模式，无需授予 GitHub 写入权限。Biomni 仍会在云端处理论文并使用账户额度。
 
-本仓库公开。所有提交过的文件都可能保留在 Git 历史里，包括构建未通过的文件。请勿提交原论文、内部项目笔记、密钥或受限材料。
+## 采集与排序
 
-## 自己阅读
+工作流计划于北京时间每天 08:17 运行，GitHub 可能延迟执行。长期没有仓库活动的公开项目可能需要在 Actions 重新启用。调节 [topics.json](topics.json) 中的标题及标签关键词可触发重建。Europe PMC 的检索式和 RSS 地址在 [discover.py](discover.py)。
 
-书架网站公开，默认“仅本机”。完成下面的技能配置后，点 **添加文献**，复制指令到 Biomni Web 并附上论文。下载生成的 JSON，在 **添加文献 → 导入本机讲义** 中选择文件。网页不会把这份文件提交到 GitHub。仅本机模式无需设置 GitHub 连接器。打开本机讲义后可在阅读页移除。
+- 从 Europe PMC 检索近 30 天的 PubMed 和预印本记录，按方向各取最多 250 条。另读 arXiv 三个分类、OpenAI 和 DeepMind 最新 RSS，以及 [LLM4Bio](https://llm4bio.github.io/) 的原始链接和书目信息。仅处理公开元数据，不托管全文。
+- 按主链接和规范化标题去重。一篇可同时归入多类。对蛋白质语言模型、抗体成药性、AI 与生物交叉研究加权。普通临床试验降权。按日期衰减，每个方向保留最多 65 条优先候选并补充最多 25 条最新候选。
+- 列表是各源当次返回的近 60 天快照，不保证完整，RSS 会轮换。重要条目请加入待精读。某个来源不可用时，页面会提示。来源与条目数量可在 Actions 里查阅。
 
-文件保存在当前浏览器的网站存储中，没有跨设备同步，也没有加密或登录保护。共用设备上的其他使用者可能读到。请保留下载的 JSON 备份，清除网站数据会删除本机记录。Biomni 处理论文时仍使用其云服务和账户额度。
+## 密码与隐私
 
-## 配置 Biomni Web
+[仓库 Actions secrets](https://github.com/sunhuaicheng/papers/settings/secrets/actions) 中设置 SHELF_PASSWORD，使用密码管理器生成的独立随机密码，至少 20 个字符。设置或修改后在 Actions 运行一次工作流。密钥缺失或过短会阻止新版本发布。不要在代码、聊天、日志或 Issue 中填写密码。
 
-1. 从原作者仓库[下载本次核对过的版本](https://github.com/Hronrad/literature-to-lecture/archive/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f.zip)，解压，保留 SKILL.md、references 和 scripts。原仓库未标明开源许可证，本包不再分发其源码。
-2. 打开 [Biomni Web](https://biomni.phylo.bio/) 的 Skills → New skill → Upload skill。分别上传原版技能根目录和[本仓库](https://github.com/sunhuaicheng/papers/archive/refs/heads/main.zip) 解压后的 biomni/publish-lecture 文件夹。创建专门的论文项目，在项目设置的 Auto attached skills 中添加这两项。只对新任务生效。
-3. 仅公开发布需要此步。在 Settings → Connectors 中连接 GitHub。用对 sunhuaicheng/papers 有写权限的账号授权。尽可能限于该仓库，检查 Tools 中能列目录、读取文件、创建和更新文件。若连接器呈灰色或没有文件写入工具，需由工作区管理员开放后再用。只在连接器授权界面处理凭证。
-4. 新建任务，附上 PDF 或指定 DOI。可从网页“添加文献”复制指令。按钮只生成指令，无需把凭证放进网页。示例首次试跑如下。
+GitHub Pages 入口、仓库源码、关注方向和 Actions 日志公开。只有打包后的书架页面用 AES-256-GCM 加密，使用 PBKDF2-SHA256、随机盐和 600000 次迭代。只部署 locked/index.html。密码在浏览器本地解锁，闲置 15 分钟或刷新即锁定。这是静态内容加密，不包含用户身份认证。下载密文的人可以离线尝试密码。请保护 GitHub 账号及代码写入权限，保持同一网站域名下的其他项目可信。
 
-> 请用 literature-to-lecture 精读我附上的一篇论文，给熟悉机器学习的研究者写约 6–10 页中文配图讲义，可按覆盖需要加页。核对原文和配图后，用 publish-lecture 整理完整网页讲义。这次只给我查看待发布的 JSON，不提交。
+本机讲义、待精读和收藏按浏览器分别加密保存。旧版明文记录在首次成功解锁时迁移。切换密码前保留旧密码和原始 JSON，每台设备首次用新密码解锁时需要旧密码来迁移本机记录。清除网站数据或遗失旧密码可能导致本机内容无法恢复。原始下载文件由你自行保管。
 
-确认内容适合公开后，可在同一任务继续说
+**请勿往公开仓库提交讲义、原文 PDF、私有笔记或任何密钥。** 过去公开提交的内容不会因网站加密而隐藏。网站只提供本机导入。其他人仍能通过公开来源独立查询同样的研究。
 
-> 请用 publish-lecture 将这份讲义通过 GitHub MCP 公开提交到 sunhuaicheng/papers 的 main 分支。回读核对并返回 commit 链接。不要上传原始 PDF 或私人材料。
+## 测试
 
-此后可在“添加文献”中切换到“公开发布到 GitHub”，复制对应指令。如果 Biomni 缺少写入权限，可把它输出的 JSON 放进 GitHub 的 papers/ 目录，提交后会自动重新构建。连接器是否支持文件写入、是否逐次授权，取决于你的工作区设置。
-
-## 文件约定与排查
-
-- 每篇一份 `papers/<slug>.json`。请参考 [字段说明](biomni/publish-lecture/SKILL.md) 和 [演示数据](examples/esmfold.json)。示例均为人工编写的短导读，演示日期用于排序，未经过 Biomni 原文精读。示例 status 为 demo，正式记录只接受 ready。
-- 若需展示有权公开的配图讲义，可将导出的 PDF 与 JSON 同名放在 papers/，网页会自动显示 PDF 链接。只接受头部以 %PDF- 开头且不大于 50 MB 的文件。该检查不能确认文件内容或版权。默认 PDF 留在 Biomni，网页也能通过浏览器打印为 PDF，版式与原始配图版不同。
-- 网页使用纯文本和 Unicode 公式，不执行正文中的 HTML，不加载第三方脚本。分享阅读链接可用 `https://sunhuaicheng.github.io/papers/#<slug>`。收藏仅保存在当前浏览器。
-- 不合规的 JSON、重复的规范链接和非 ready 记录会让构建失败，旧页面保持不变。构建校验只负责格式，不会验证论文结论。修正出错文件后重新提交。请勿把草稿提交到公开仓库。
-- 本地预览运行 `python build.py --demo`，打开 preview/index.html。正式构建运行 `python build.py --repo sunhuaicheng/papers`，打开 dist/index.html。运行 `python -m unittest discover -s tests` 测试数据校验。生成两个版本后可用 Node.js 运行 `node tests/ui.mjs`，这是离线 DOM 模拟测试。
-- 该模板将所有讲义一次性编入首页。积累到几百篇长讲义后，建议改为分文件按需加载。
-
-[Biomni 技能说明](https://docs.biomni.phylo.bio/features/skills-and-capabilities) · [连接器设置](https://docs.biomni.phylo.bio/features/connectors) · [GitHub Pages 工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+Python 3.11+ 和 Node 22+。本地依次运行 python3 -m unittest discover -s tests、python3 discover.py、python3 build.py --repo sunhuaicheng/papers、python3 build.py --demo、node tests/ui.mjs、node tests/lock.mjs。测试使用临时密码。dist、preview 和 discover.json 是明文中间产物，不能上传。只在 Actions 中用实际密钥运行最终的 node seal.mjs。

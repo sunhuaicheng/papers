@@ -1,0 +1,7 @@
+{
+  "抗体": ["antibody", "antibodies", "nanobody", "nanobodies", "VHH", "scFv", "Fab fragment", "mAb", "mAbs", "immunoglobulin engineering", "AbLang", "AntiBERTy", "抗体"],
+  "蛋白质": ["protein", "proteins", "proteome", "proteomics", "enzyme design", "inverse folding", "AlphaFold", "ESMFold", "ProteinMPNN", "RFdiffusion", "BindCraft", "蛋白质"],
+  "PLM": ["protein language model", "protein language models", "protein large language model", "protein foundation model", "protein foundation models", "protein LM", "ESM-2", "ESM2", "ESM3", "ESM-3", "ESM C", "ESMC", "ESM-1b", "ProtT5", "ProtBERT", "SaProt", "ProGen2", "AbLang", "AbLang2", "AntiBERTy", "IgLM", "Ankh protein", "蛋白质语言模型"],
+  "LLM": ["LLM", "LLMs", "large language model", "large language models", "language model agents", "reasoning models", "reasoning model", "ChatGPT", "GPT", "Claude", "Gemini", "DeepSeek", "Qwen", "大语言模型", "大模型"],
+  "AI": ["AI", "AI4Science", "AI for science", "artificial intelligence", "machine learning", "deep learning", "reinforcement learning", "agentic", "AI agents", "research agents", "autonomous agents", "AI scientist", "foundation model", "foundation models", "diffusion model", "diffusion models", "generative model", "generative models", "world models", "人工智能", "智能体"]
+}

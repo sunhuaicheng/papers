@@ -68,7 +68,9 @@ def build(demo=False,repo='',branch='main'):
     check(re.fullmatch(r'[a-zA-Z0-9_./-]+',branch),'invalid branch')
     folder=ROOT/('examples' if demo else 'papers')
     papers=collect(folder,demo)
-    config=dict(papers=papers,repo=repo,branch=branch,demo=demo)
+    source=ROOT/'discover.json'
+    feed=json.loads(source.read_text(encoding='utf8')) if source.exists() else dict(items=[],topics=[],failed=[],updated='')
+    config=dict(papers=papers,repo=repo,branch=branch,demo=demo,discover=feed)
     data=json.dumps(config,ensure_ascii=False).replace('<',r'\u003c').replace('>',r'\u003e').replace('&',r'\u0026')
     page=(ROOT/'web/template.html').read_text(encoding='utf-8').replace('/*SHELF_DATA*/',data)
     target=ROOT/('preview' if demo else 'dist')

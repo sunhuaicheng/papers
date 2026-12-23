@@ -1,0 +1,22 @@
+// Only locked/index.html is published. No dependency or network access needed.
+import { randomBytes, pbkdf2Sync, createCipheriv, createDecipheriv } from 'node:crypto';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
+import { strict as assert } from 'node:assert';
+const password = process.env.SHELF_PASSWORD;
+if (!password || [...password].length < 20) throw Error('Set SHELF_PASSWORD in Actions secrets (20 or more characters).');
+const page=readFileSync('dist/index.html');
+const salt=randomBytes(16),iv=randomBytes(12),iterations=600000;
+const key=pbkdf2Sync(password,salt,iterations,32,'sha256');
+const cipher=createCipheriv('aes-256-gcm',key,iv);
+const encrypted=Buffer.concat([cipher.update(page),cipher.final(),cipher.getAuthTag()]);
+const box=JSON.stringify({iterations,salt:salt.toString('base64'),iv:iv.toString('base64'),data:encrypted.toString('base64')});
+const check=createDecipheriv('aes-256-gcm',key,iv);
+check.setAuthTag(encrypted.subarray(-16));
+assert(Buffer.concat([check.update(encrypted.subarray(0,-16)),check.final()]).equals(page));
+const locked=readFileSync('web/lock.html','utf8').replace('/*SEALED*/',box);
+assert(locked.includes(box) && !locked.includes(password) && !locked.includes('const config={"papers"'));
+rmSync('locked',{recursive:true,force:true});
+mkdirSync('locked');
+writeFileSync('locked/index.html',locked);
+assert.deepEqual(readdirSync('locked'),['index.html']);
+console.log('Encrypted page round trip verified. Deployment contains one locked index only.');

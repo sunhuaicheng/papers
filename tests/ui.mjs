@@ -14,8 +14,7 @@ for(const mode of ["preview","dist"]){
  el('add').onclick();el('source').value='10.1126/science.ade2574';el('source').oninput();
  assert.match(el('prompt').value,/publish-lecture/);assert.match(el('prompt').value,/10.1126/);
  assert.match(el('prompt').value,/禁止调用 GitHub/);
- el('mode').value='public';el('mode').onchange();assert.match(el('prompt').value,/通过 GitHub MCP/);
- el('add').onclick();assert.equal(el('mode').value,'local');
+ assert.doesNotMatch(html,/公开发布到 GitHub/);ctx.location.hash='#/discover';events.hashchange();assert.equal(el('find').hidden,false);ctx.location.hash='';events.hashchange();
  if(mode==="dist"){
    const example=JSON.parse(readFileSync('examples/esmfold.json','utf8'));
    const data={...example,status:"local",pdf:"javascript:alert(1)",title:"<svg onload=alert(1)>"};
@@ -35,7 +34,7 @@ for(const mode of ["preview","dist"]){
  }
  el('query').value='Vaswani';el('query').oninput();assert.match(el('count').textContent,/^1 /);
  el('query').value='';el('query').oninput();
- events.click({target:{closest:()=>({dataset:{id:'esmfold'}})}});el('saved').onclick();
+ await events.click({target:{closest:()=>({dataset:{id:'esmfold'}})}});el('saved').onclick();
  assert.match(el('count').textContent,/^1 /);assert.match(el('list').innerHTML,/ESMFold/);
  ctx.location.hash="#esmfold";events.hashchange();assert.match(el("reader").innerHTML,/Fig. 1/);
  ctx.location.hash="#bad-slug";events.hashchange();assert.equal(el("reader").hidden,true);

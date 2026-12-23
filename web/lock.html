@@ -1,0 +1,116 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;form-action 'none';base-uri 'none'">
+<title>解锁 · Paper Shelf</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#272722;background:#faf9f5;font:15px/1.65 system-ui,sans-serif}main{min-height:100svh;display:grid;place-items:center;padding:20px}form{width:min(382px,100%);padding-bottom:6vh}
+.brand{font:bold 23px Georgia;letter-spacing:-.8px;display:flex;align-items:center;gap:11px}svg{color:#b5492b}
+h1{font:600 32px/1.4 Georgia,"Songti SC",serif;margin:40px 0 6px}p{color:#736e65;font-size:14px;margin:0 0 24px}
+input,button{display:block;font:inherit;width:100%;border-radius:9px;padding:12px 15px}input{border:1px solid #d6d3c8;background:#fffefa;margin:6px 0 16px}input:focus{outline:2px solid #aa4629;outline-offset:2px}button{color:white;background:#282823;border:0;cursor:pointer}button:hover{background:#a54124}button:disabled{opacity:.65}small{display:block;text-align:center;color:#736e65;margin-top:18px}#err{color:#a03e20;margin:8px 0;font-size:14px}
+</style></head><body>
+<main><form id="unlock"><div class="brand"><svg width="35" height="34" viewBox="0 0 36 32" fill="currentColor"><path d="M1 4l14 5v21L1 25zm17 5 15-5v21l-15 5zM5 0l11 4 12-4v3L16 7 5 3z"/></svg>Paper Shelf</div>
+<h1>解锁文献书架</h1><p>输入密码，在此设备上解密阅读。</p>
+<label for="pass">书架密码</label><input id="pass" type="password" autocomplete="current-password" required>
+<div id="older" hidden><label for="previous">本机旧密码（用于迁移旧讲义和收藏）</label><input id="previous" type="password" autocomplete="off"></div>
+<button type="submit" id="enter">解锁</button><div id="err" role="alert"></div>
+<small>密码仅在本机使用 · 闲置 15 分钟自动锁定</small>
+<noscript>需要启用 JavaScript 才能解密。</noscript></form></main>
+<script>
+(()=>{
+const box=/*SEALED*/;
+const utf=new TextEncoder(),str=new TextDecoder();
+const b64=bytes=>{
+ let out='';for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return btoa(out)
+};
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const random=n=>crypto.getRandomValues(new Uint8Array(n));
+const el=id=>document.getElementById(id);
+async function derive(password,salt){
+ const material=await crypto.subtle.importKey('raw',utf.encode(password),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:box.iterations},material,
+    {name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+async function decrypt(payload,key,name){
+ const config={name:'AES-GCM',iv:bytes(payload.iv)};
+ if(name)config.additionalData=utf.encode(name);
+ return str.decode(await crypto.subtle.decrypt(config,key,bytes(payload.data)))
+}
+async function localStore(password,previous){
+ const base='shelf:sunhuaicheng/papers',saltId=base+':salt:v1',data=new Map();
+ let storage;
+ try{storage=window.localStorage; if(!storage.getItem(saltId))storage.setItem(saltId,b64(random(16)))}catch{
+   return {length:0,getItem:()=>null,setItem:async()=>{throw Error('storage unavailable')},removeItem:()=>{}}
+ }
+ const salt=bytes(storage.getItem(saltId)),key=await derive(password,salt);
+ let oldKey;
+ async function save(name,value){
+   const iv=random(12);
+   const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode(name)},key,utf.encode(value));
+   storage.setItem(name,'v1.'+b64(iv)+'.'+b64(new Uint8Array(encrypted)));
+   data.set(name,value)
+ }
+ for(const name of Object.keys(storage)){
+   if(name!==base && name!==base+':queue' && !name.startsWith(base+':lecture:'))continue;
+   const raw=storage.getItem(name);
+   if(raw.startsWith('v1.')){
+     const [,iv,payload]=raw.split('.');
+     try{data.set(name,await decrypt({iv,data:payload},key,name))}
+     catch{
+       if(!previous)throw Error('old');
+       oldKey??=await derive(previous,salt);
+       let value;
+       try{value=await decrypt({iv,data:payload},oldKey,name)}catch{throw Error('old')}
+       await save(name,value)
+     }
+   }else await save(name,raw)
+ }
+ return {get length(){return data.size},key:i=>[...data.keys()][i],getItem:k=>data.get(k)??null,
+    setItem:save,removeItem:k=>{storage.removeItem(k);data.delete(k)}}
+}
+function relock(){
+ document.documentElement.replaceChildren();
+ location.reload()
+}
+el('unlock').onsubmit=async event=>{
+ event.preventDefault();
+ const btn=el('enter'),input=el('pass'),err=el('err');
+ btn.disabled=true;btn.textContent='正在解锁…';err.textContent='';
+ let page;
+ try{
+  if(!crypto.subtle)throw Error('https');
+  page=await decrypt(box,await derive(input.value,bytes(box.salt)));
+  window.shelfStore=await localStore(input.value,el('previous').value)
+ }catch(error){
+  btn.disabled=false;btn.textContent='解锁';
+  if(error.message==='old'){
+    el('older').hidden=false;el('previous').value='';el('previous').focus();
+    err.textContent='本机存有旧密码加密的记录。请补充旧密码，原记录已保留。'
+  }else{
+    err.textContent=error.message==='https'?'请使用支持 Web Crypto 的浏览器和 HTTPS 地址。':page?'本机存储异常，请检查可用空间。':'解锁失败，请检查密码或刷新页面。';
+    input.value='';input.focus()
+  }
+  return
+ }
+ input.value='';el('previous').value='';
+ const doc=new DOMParser().parseFromString(page,'text/html');
+ const source=doc.querySelector('script').textContent;
+ doc.querySelector('script').remove();
+ document.head.replaceChildren(...doc.head.childNodes);
+ document.body.replaceChildren(...doc.body.childNodes);
+ let last=Date.now(),timer;
+ function reset(){
+   if(Date.now()-last>=900000){relock();return}
+   last=Date.now();clearTimeout(timer);timer=setTimeout(relock,900000)
+ }
+ window.lockShelf=relock;
+ for(const type of ['pointerdown','keydown','scroll','touchstart'])window.addEventListener(type,reset,{passive:true});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-last>=900000)relock()});
+ window.addEventListener('pagehide',()=>{document.documentElement.replaceChildren()});
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ reset();
+ const app=document.createElement('script');app.textContent=source;document.body.append(app);app.remove()
+}
+})();
+</script></body></html>

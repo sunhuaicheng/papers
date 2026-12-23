@@ -2,8 +2,10 @@ name: Build reading shelf
 on:
   push:
     branches: [main]
-    paths: ['papers/**', 'web/**', 'build.py', '.github/workflows/pages.yml']
+    paths: ['papers/**', 'web/**', 'tests/**', 'topics.json', 'discover.py', 'seal.mjs', 'build.py', '.github/workflows/pages.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '17 0 * * *'
 permissions:
   contents: read
 concurrency:
@@ -11,17 +13,35 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      checksum: ${{ steps.seal.outputs.checksum }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests
+      - name: Collect public research metadata
+        run: python3 discover.py
       - run: python3 build.py --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME"
-      - run: python3 build.py --demo --repo "$GITHUB_REPOSITORY" && node tests/ui.mjs
+      - name: Test shelf, unlock and local records with a disposable password
+        run: |
+          python3 build.py --demo --repo "$GITHUB_REPOSITORY"
+          node tests/ui.mjs
+          node tests/lock.mjs
+          rm -r locked
+      - name: Encrypt and verify the only file for Pages
+        id: seal
+        env:
+          SHELF_PASSWORD: ${{ secrets.SHELF_PASSWORD }}
+        run: |
+          node seal.mjs
+          echo "checksum=$(sha256sum locked/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: locked
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: build
@@ -35,15 +55,17 @@ jobs:
     steps:
       - id: publish
         uses: actions/deploy-pages@v4
-      - name: Check the public shelf after deployment
+      - name: Verify encrypted public page and checksum
         env:
           SITE_URL: ${{ steps.publish.outputs.page_url }}
+          EXPECTED: ${{ needs.build.outputs.checksum }}
         run: |
           for attempt in {1..12}; do
-            if curl --fail --silent --show-error --max-time 10 "${SITE_URL}?build=${GITHUB_SHA}" -o "$RUNNER_TEMP/shelf.html" &&
-              grep -q 'id="localFile"' "$RUNNER_TEMP/shelf.html" &&
-              grep -q 'id="reader"' "$RUNNER_TEMP/shelf.html"; then
-              echo "Reading shelf and local import are accessible"
+            if curl --fail --silent --show-error --max-time 10 "${SITE_URL}?build=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -o "$RUNNER_TEMP/shelf.html" &&
+              grep -q 'id="unlock"' "$RUNNER_TEMP/shelf.html" &&
+              ! grep -q 'id="localFile"' "$RUNNER_TEMP/shelf.html" &&
+              echo "$EXPECTED  $RUNNER_TEMP/shelf.html" | sha256sum -c -; then
+              echo "Verified locked shelf"
               exit 0
             fi
             sleep 5
