@@ -6,7 +6,19 @@
 
 打开网站并解锁。文献发现分为主库、Refs 和待精读。点击多个英文标签只显示同时命中的文献，例如 LLM 和 Antibody。点击条目上的标签也能筛选。支持按年份、来源、关键词组合查询，默认按发表日期排列。移动端可展开全部标签。点击原文标题查看来源，点击「待精读」加入本机列表。点击「Biomni 精读」会填入来源链接，复制指令后粘贴到 Biomni Web。必要时自己附上有权使用的全文。下载生成的讲义 JSON，回到「添加文献」导入。日常采集无需大模型密钥，也不会自动发起精读。
 
-使用 Biomni 时，在 Skills 中分别添加 [literature-to-lecture](https://github.com/Hronrad/literature-to-lecture) 和 [publish-lecture](biomni/publish-lecture/SKILL.md)，在论文项目中附加两项技能。只使用仅本机模式，无需授予 GitHub 写入权限。Biomni 仍会在云端处理论文并使用账户额度。
+使用 Biomni 时，在 Skills 中分别添加 [literature-to-lecture](https://github.com/Hronrad/literature-to-lecture) 和 [publish-lecture](biomni/publish-lecture/SKILL.md)，在论文项目中附加两项技能。仅本机模式无需 GitHub 写入权限。私有同步模式需要另行授权。Biomni 仍会在云端处理论文并使用账户额度。
+
+<a id="private-sync"></a>
+## 私有讲义同步
+
+1. 用 sunhuaicheng 账号[新建 papers-private](https://github.com/new?name=papers-private&visibility=private)，确认 Private，勾选 Add README，默认分支 main。只存放允许同步的讲义。
+2. 创建[书架只读令牌](https://github.com/settings/personal-access-tokens/new?name=Paper-Shelf-reader&target_name=sunhuaicheng&contents=read&expires_in=90)。选择 Only select repositories，仅选 papers-private，Contents 为 Read-only。直接存入 [papers 的 Actions secret](https://github.com/sunhuaicheng/papers/settings/secrets/actions/new)，名称为 SHELF_READ_TOKEN。保留原 SHELF_PASSWORD。
+3. 在 Biomni 的 Settings → Connectors 中给 GitHub 连接授权访问这个私有仓库，确认可以查看仓库详情、读取文件和创建文件。如果界面提供 Personal access token，可用[另一枚独立写入令牌](https://github.com/settings/personal-access-tokens/new?name=Biomni-private-lectures&target_name=sunhuaicheng&contents=write&expires_in=90)，同样只选 papers-private，Contents 为 Read and write。写入令牌只填在 Biomni 授权窗口。请勿在对话、代码或工作流输入里填写密钥。无法获得写权限时可[手动上传 JSON](https://github.com/sunhuaicheng/papers-private/upload/main/papers)。
+4. 在 Biomni 更新 [publish-lecture](biomni/publish-lecture/SKILL.md) 后使用新任务。已有讲义无需重新精读，可以直接将完整 JSON 保存到私有仓库 main 分支 papers/ 目录。使用小写英文、数字和连字符命名，文件不能大于 2 MB。导入接受 ready、private 或 local。未核查的草稿不要放入这个目录。
+5. 在[工作流](https://github.com/sunhuaicheng/papers/actions/workflows/pages.yml) 点 Run workflow，选择 main。成功后重新打开书架，页脚会显示“私有书架已连接”，添加文献时默认生成私有同步指令，也可切回仅本机。原有本机讲义不会自动上传。
+6. 北京时间每日 08:17 完整刷新，其他小时的第 17 分钟检查最近 90 分钟内的推送。GitHub 定时任务可能延迟。密钥过期或权限失效后请更新并重新运行。若尚未设置读取令牌，书架只显示本机导入和文献发现。删除令牌后再次构建也会回到此模式。
+
+书架只读取私有仓库 main 分支 papers/ 下普通 JSON 文件，不执行该仓库的代码。讲义 JSON 总大小上限 24 MB。仓库公开、格式错误或授权失效会中止同步并保留上一个部署。公开站点发布的是加密后的 HTML，知道密码的人可以解密全部同步讲义。请使用独立强密码，不要同步内部或敏感资料。
 
 ## 采集与排序
 
@@ -25,7 +37,7 @@ GitHub Pages 入口、仓库源码、关注方向和 Actions 日志公开。只�
 
 本机讲义、待精读和收藏按浏览器分别加密保存。旧版明文记录在首次成功解锁时迁移。切换密码前保留旧密码和原始 JSON，每台设备首次用新密码解锁时需要旧密码来迁移本机记录。清除网站数据或遗失旧密码可能导致本机内容无法恢复。原始下载文件由你自行保管。
 
-**请勿往公开仓库提交讲义、原文 PDF、私有笔记或任何密钥。** 过去公开提交的内容不会因网站加密而隐藏。网站只提供本机导入。其他人仍能通过公开来源独立查询同样的研究。
+**请勿往公开仓库提交讲义、原文 PDF、私有笔记或任何密钥。** 过去公开提交的内容不会因网站加密而隐藏。本机导入不会上传到私有仓库。其他人仍能通过公开来源独立查询同样的研究。
 
 ## 测试
 

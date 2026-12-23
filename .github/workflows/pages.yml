@@ -2,18 +2,41 @@ name: Build reading shelf
 on:
   push:
     branches: [main]
-    paths: ['papers/**', 'web/**', 'tests/**', 'topics.json', 'discover.py', 'seal.mjs', 'build.py', '.github/workflows/pages.yml']
+    paths: ['papers/**', 'web/**', 'tests/**', 'topics.json', 'discover.py', 'private_shelf.py', 'seal.mjs', 'build.py', '.github/workflows/pages.yml']
   workflow_dispatch:
   schedule:
     - cron: '17 0 * * *'
+    - cron: '17 1-23 * * *'
 permissions:
   contents: read
 concurrency:
   group: shelf-pages
   cancel-in-progress: false
 jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.repository == 'sunhuaicheng/papers'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      build: ${{ steps.probe.outputs.build }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check whether a sync is due
+        id: probe
+        env:
+          SHELF_READ_TOKEN: ${{ secrets.SHELF_READ_TOKEN }}
+          TIMER: ${{ github.event.schedule }}
+        run: |
+          if [[ "$TIMER" == '17 1-23 * * *' ]]; then
+            python3 private_shelf.py --check
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
   build:
-    if: github.ref == 'refs/heads/main'
+    needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     outputs:
@@ -38,9 +61,12 @@ jobs:
         id: seal
         env:
           SHELF_PASSWORD: ${{ secrets.SHELF_PASSWORD }}
+          SHELF_READ_TOKEN: ${{ secrets.SHELF_READ_TOKEN }}
+        shell: bash
         run: |
+          set -euo pipefail
           if node -e 'process.exit(process.env.SHELF_PASSWORD?.trim() ? 0 : 1)'; then
-            node seal.mjs
+            env -u SHELF_PASSWORD python3 private_shelf.py --render | env -u SHELF_READ_TOKEN node seal.mjs --stdin
             echo "state=unlock" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Missing or blank SHELF_PASSWORD. Publishing an empty maintenance page only."

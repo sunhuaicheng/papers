@@ -1,0 +1,106 @@
+"""Read only lecture JSON from a fixed private GitHub repo. Never log metadata."""
+import base64
+import json
+import os
+import re
+import sys
+import stat
+from datetime import datetime, timezone, timedelta
+from urllib.error import HTTPError
+from urllib.request import build_opener, HTTPRedirectHandler, Request
+from build import ROOT, SLUG, check, validate, render
+
+REPO = 'sunhuaicheng/papers-private'
+API = 'https://api.github.com/repos/' + REPO
+MAX_BYTES = 2_000_000
+MAX_TOTAL = 24_000_000
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def client(token):
+    check(token and token.strip(), 'no token')
+    opener = build_opener(NoRedirect())
+    def get(path):
+        request = Request(API + path, headers={
+            'Authorization': 'Bearer ' + token,
+            'Accept': 'application/vnd.github+json',
+            'User-Agent': 'Paper-Shelf-Sync',
+        })
+        with opener.open(request, timeout=30) as response:
+            data = response.read(8_000_001)
+        check(len(data) <= 8_000_000, 'response too large')
+        return json.loads(data)
+    return get
+
+def verify(get):
+    info = get('')
+    check(info.get('full_name') == REPO and info.get('private') is True
+          and info.get('visibility') == 'private' and not info.get('fork'),
+          'invalid private source')
+    return info
+
+def recently_updated(info, now):
+    pushed = info.get('pushed_at')
+    if not pushed:
+        return False
+    # Overlap the previous check to tolerate normal scheduler delays.
+    return datetime.fromisoformat(pushed.replace('Z','+00:00')) >= now-timedelta(minutes=90)
+
+def lectures(get):
+    verify(get)
+    tree = get('/git/trees/main?recursive=1')
+    check(tree.get('truncated') is False, 'truncated tree')
+    records = []
+    seen = set()
+    total = 0
+    for entry in tree['tree']:
+        path = entry['path']
+        if not path.startswith('papers/') or not path.endswith('.json'):
+            continue
+        slug = path[len('papers/'):-5]
+        check(SLUG.fullmatch(slug) and len(slug)<=100 and entry['mode']=='100644'
+              and entry['type']=='blob' and re.fullmatch('[a-f0-9]{40}',entry['sha']),
+              'bad path or object')
+        size = entry['size']
+        total += size
+        check(0 < size <= MAX_BYTES and total <= MAX_TOTAL, 'size limit')
+        # Pin reads to the tree: never execute or check out private repo files.
+        blob = get('/git/blobs/' + entry['sha'])
+        check(blob['encoding']=='base64' and blob['sha']==entry['sha'], 'wrong blob')
+        raw = base64.b64decode(''.join(blob['content'].split()),validate=True)
+        check(len(raw)==size, 'wrong length')
+        record = json.loads(raw.decode('utf-8-sig'))
+        check(record['status'] in ('ready','local','private'), 'draft')
+        validate({**record,'status':'ready'})
+        canonical = record['url'].rstrip('/').casefold()
+        check(canonical not in seen,'duplicate URL')
+        seen.add(canonical)
+        records.append({**record,'status':'private','id':slug})
+    verify(get)
+    return sorted(records,key=lambda r:r['date'],reverse=True)
+
+def main():
+    token = os.getenv('SHELF_READ_TOKEN','').strip()
+    if sys.argv[1:] == ['--check']:
+        enabled = token and recently_updated(verify(client(token)), datetime.now(timezone.utc))
+        with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as stream:
+            print('build=' + ('true' if enabled else 'false'),file=stream)
+        return
+    check(sys.argv[1:]==['--render'], 'invalid command')
+    # stdout is a pipe to seal.mjs. Never send unencrypted records to an Actions log.
+    check(stat.S_ISFIFO(os.fstat(1).st_mode),'pipe required')
+    check(not any((ROOT/'papers').glob('*.json')), 'public JSON forbidden')
+    rows = lectures(client(token)) if token else []
+    page = render(rows, False, 'sunhuaicheng/papers', 'main', bool(token))
+    sys.stdout.buffer.write(page.encode('utf8'))
+    print('Private source verified and loaded.' if token else 'Local import only. No private reader configured.',file=sys.stderr)
+
+if __name__=='__main__':
+    try:
+        main()
+    except HTTPError as exc:
+        sys.exit('Private repository read failed (HTTP %d). Check the reader permission and main branch.' % exc.code)
+    except Exception:
+        sys.exit('Private sync stopped. Check repository visibility, file paths and format. No deployment.')

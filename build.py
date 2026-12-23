@@ -1,4 +1,4 @@
-"""Compile only validated public lecture records. Python 3.10 or later."""
+"""Compile validated lecture records. Python 3.10 or later."""
 import argparse
 import json
 import re
@@ -62,17 +62,21 @@ def collect(folder, demo=False):
             raise ValueError(f'{path}: {e}') from e
     return sorted(result,key=lambda x:x['date'],reverse=True)
 
+def render(papers,demo,repo,branch,private_sync=False):
+    source=ROOT/'discover.json'
+    feed=json.loads(source.read_text(encoding='utf8')) if source.exists() else dict(items=[],topics=[],failed=[],updated='')
+    config=dict(papers=papers,repo=repo,branch=branch,demo=demo,discover=feed,privateSync=private_sync)
+    data=json.dumps(config,ensure_ascii=False).replace('<',r'\u003c').replace('>',r'\u003e').replace('&',r'\u0026')
+    page=(ROOT/'web/template.html').read_text(encoding='utf-8').replace('/*SHELF_DATA*/',data)
+    return page
+
 def build(demo=False,repo='',branch='main'):
     if repo:
         check(re.fullmatch(r'[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+',repo),'invalid repository name')
     check(re.fullmatch(r'[a-zA-Z0-9_./-]+',branch),'invalid branch')
     folder=ROOT/('examples' if demo else 'papers')
     papers=collect(folder,demo)
-    source=ROOT/'discover.json'
-    feed=json.loads(source.read_text(encoding='utf8')) if source.exists() else dict(items=[],topics=[],failed=[],updated='')
-    config=dict(papers=papers,repo=repo,branch=branch,demo=demo,discover=feed)
-    data=json.dumps(config,ensure_ascii=False).replace('<',r'\u003c').replace('>',r'\u003e').replace('&',r'\u0026')
-    page=(ROOT/'web/template.html').read_text(encoding='utf-8').replace('/*SHELF_DATA*/',data)
+    page=render(papers,demo,repo,branch)
     target=ROOT/('preview' if demo else 'dist')
     if target.exists():
         shutil.rmtree(target)

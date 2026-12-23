@@ -1,4 +1,4 @@
-import os,json,secrets,subprocess,shutil
+import os,json,secrets,subprocess,shutil,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 # Use local fixtures only. This job gets no deployment secret.
@@ -81,5 +81,28 @@ with sync_playwright() as pw:
  p.fill('#previous',pwd);p.click('#enter');p.wait_for_selector('.paperrow')
  p.reload();enter(pwd+'A');p.wait_for_selector('.paperrow')
  assert not errors,errors
+ # Simulate a private sync on a second device without giving the job real credentials.
+ sys.path.insert(0,str(Path.cwd()))
+ from build import render
+ x.update(status='private',id='reading-fixture',title='Cross-device sample reading')
+ x['sections']=[dict(x['sections'][0],heading=f'Section {i}') for i in range(1,19)]
+ data=render([x],False,'sunhuaicheng/papers','main',True).encode()
+ subprocess.run(['node','seal.mjs','--stdin'],input=data,env=dict(os.environ,SHELF_PASSWORD=pwd),check=True)
+ assert x['title'] not in Path('locked/index.html').read_text()
+ p=browser.new_page()
+ p.set_default_timeout(15000)
+ p.on('pageerror',lambda err:errors.append(str(err)))
+ p.goto(Path('locked/index.html').resolve().as_uri())
+ enter(pwd)
+ p.get_by_text(x['title'],exact=True).click()
+ p.wait_for_selector('#reader section')
+ assert p.locator('#reader section').count()==18
+ assert '私有同步' in p.inner_text('#reader')
+ p.click('#add')
+ assert 'sunhuaicheng/papers-private' in p.input_value('#prompt')
+ p.select_option('#delivery','local')
+ assert '禁止调用 GitHub' in p.input_value('#prompt')
+ assert not errors,errors
+ print('Verified private and local prompts, encrypted 18-section fixture on second device')
  browser.close()
  print('Verified tag intersections, year, source, Refs, reset, encrypted queue, unlock, rotation and mobile layout')
