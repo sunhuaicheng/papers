@@ -1,0 +1,26 @@
+{
+  "title": "ESMFold 如何从一条序列预测蛋白质结构？",
+  "original": "Evolutionary-scale prediction of atomic-level protein structure with a language model",
+  "authors": "Zeming Lin et al.",
+  "year": 2023,
+  "venue": "Science",
+  "url": "https://doi.org/10.1126/science.ade2574",
+  "date": "2026-12-22",
+  "tags": [
+    "蛋白质语言模型"
+  ],
+  "summary": "从序列表征到三维坐标，理解为什么省去多序列比对之后，模型仍能预测蛋白质结构。",
+  "status": "demo",
+  "sections": [
+    {
+      "heading": "模型从哪里得到结构信息？",
+      "body": "蛋白质语言模型在大量天然序列上训练。原文考察了随模型规模增大，结构信息如何反映在序列表征中。ESMFold 在预测时可以直接接收单条序列。",
+      "source": "Science · Abstract，Fig. 1"
+    },
+    {
+      "heading": "读图时应区分两种证据",
+      "body": "一个任务检验表征能否反映残基之间的接触，另一个任务检验最终输出的三维结构是否准确。两者评价的对象不同，读图时先看纵轴和测试集。",
+      "source": "读图提示，参见原文 Fig. 1 及结构预测结果"
+    }
+  ]
+}

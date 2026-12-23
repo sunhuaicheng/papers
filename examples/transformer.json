@@ -1,0 +1,26 @@
+{
+  "title": "Transformer 如何用注意力表示上下文？",
+  "original": "Attention Is All You Need",
+  "authors": "Ashish Vaswani et al.",
+  "year": 2017,
+  "venue": "NeurIPS",
+  "url": "https://arxiv.org/abs/1706.03762",
+  "date": "2026-12-21",
+  "tags": [
+    "机器学习"
+  ],
+  "summary": "用一个查询向量跟踪信息流，拆开缩放点积、权重归一化和多头注意力。",
+  "status": "demo",
+  "sections": [
+    {
+      "heading": "从一个词的位置出发",
+      "body": "每个位置用查询向量与各位置的键做点积，经过缩放和 softmax 得到一组非负权重。输出是值向量按这些权重得到的加权和。",
+      "source": "原文 §3.2.1，公式 1"
+    },
+    {
+      "heading": "一个可手算的例子",
+      "body": "假设缩放后的两个得分为 0 和 ln 3，softmax 权重是 1/4 与 3/4。若对应的值是 2 和 6，输出就是 5。",
+      "source": "依据公式 1 构造的教学示例"
+    }
+  ]
+}

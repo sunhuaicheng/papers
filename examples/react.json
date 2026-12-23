@@ -1,0 +1,26 @@
+{
+  "title": "ReAct 如何让模型根据观察调整下一步？",
+  "original": "ReAct: Synergizing Reasoning and Acting in Language Models",
+  "authors": "Shunyu Yao et al.",
+  "year": 2023,
+  "venue": "ICLR",
+  "url": "https://arxiv.org/abs/2210.03629",
+  "date": "2026-12-20",
+  "tags": [
+    "科研智能体"
+  ],
+  "summary": "把推理、动作和外部观察放在一条轨迹里，理解智能体如何修订计划。",
+  "status": "demo",
+  "sections": [
+    {
+      "heading": "观察怎样改变决策？",
+      "body": "执行一次检索后，外部环境返回观察。模型将它加入已有上下文，再判断是否需要补查另一个实体或输出答案。",
+      "source": "原文 §2，Fig. 1"
+    },
+    {
+      "heading": "阅读时关注失败案例",
+      "body": "可以把失败轨迹分成检索无关、观察被误解和最终推断出错几种情况，再看论文中的具体案例支持哪一种解释。",
+      "source": "阅读建议，参见 §3"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "title": "蛋白质序列里藏着哪些结构信号？",
+  "original": "Biological structure and function emerge from scaling unsupervised learning to 250 million protein sequences",
+  "authors": "Alexander Rives et al.",
+  "year": 2021,
+  "venue": "PNAS",
+  "url": "https://doi.org/10.1073/pnas.2016239118",
+  "date": "2026-12-19",
+  "tags": [
+    "蛋白质语言模型"
+  ],
+  "summary": "从无监督预训练到结构探测任务，区分模型表征与下游预测器的贡献。",
+  "status": "demo",
+  "sections": [
+    {
+      "heading": "怎么判断模型学到了什么？",
+      "body": "作者将预训练得到的表征用于结构和功能相关任务。阅读时要分清预训练用过哪些信号，以及下游评估阶段又给了哪些标签。",
+      "source": "原文 Abstract 与 Results"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "title": "检索增强生成如何利用外部知识？",
+  "original": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+  "authors": "Patrick Lewis et al.",
+  "year": 2020,
+  "venue": "NeurIPS",
+  "url": "https://arxiv.org/abs/2005.11401",
+  "date": "2026-12-17",
+  "tags": [
+    "科研智能体"
+  ],
+  "summary": "跟随一个问题从检索器进入生成器，比较两种文档信息的使用方式。",
+  "status": "demo",
+  "sections": [
+    {
+      "heading": "一篇文档影响整个答案还是一个词？",
+      "body": "RAG-Sequence 在整段生成结果的层面组合不同候选文档对应的概率。RAG-Token 则允许每个位置依据不同文档的信息生成。",
+      "source": "原文 §2.1，Fig. 1"
+    }
+  ]
+}

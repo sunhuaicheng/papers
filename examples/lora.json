@@ -1,0 +1,21 @@
+{
+  "title": "LoRA 为什么只训练两个小矩阵？",
+  "original": "LoRA: Low-Rank Adaptation of Large Language Models",
+  "authors": "Edward J. Hu et al.",
+  "year": 2022,
+  "venue": "ICLR",
+  "url": "https://arxiv.org/abs/2106.09685",
+  "date": "2026-12-18",
+  "tags": [
+    "机器学习"
+  ],
+  "summary": "从矩阵尺寸出发，理解低秩更新怎样减少需要训练的参数。",
+  "status": "demo",
+  "sections": [
+    {
+      "heading": "参数量怎么变化？",
+      "body": "固定一个 1024 × 1024 的原始权重，把更新表示为 1024 × 8 和 8 × 1024 两个矩阵的乘积。例中需要训练 16,384 个参数，原矩阵有 1,048,576 个参数。",
+      "source": "依据原文 §4.1 构造的教学示例"
+    }
+  ]
+}
