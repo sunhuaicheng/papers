@@ -79,7 +79,14 @@ with sync_playwright() as pw:
   p.wait_for_selector('#zoom[open] img')
   p.click('#zoomImg')
   assert p.locator('#zoomImg.full').count()==1
+  p.click('#zoomNext')
+  assert p.inner_text('#zoomCount')=='2 / 2' and 'Pixel check' in p.inner_text('#zoomCaption')
+  p.keyboard.press('ArrowLeft')
+  assert p.inner_text('#zoomCount')=='1 / 2'
   p.click('#zoomClose')
+  p.click('#showFigures')
+  assert 'Diagram preview' in p.inner_text('#zoomTitle')
+  p.keyboard.press('Escape')
  check_images()
  raw=p.evaluate('JSON.stringify(localStorage)')
  assert 'Diagram preview' not in raw and raster['png'] not in raw and 'Protein language model test' not in raw and 'ESMFold' not in raw and 'v2.' in raw

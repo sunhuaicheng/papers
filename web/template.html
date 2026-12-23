@@ -80,9 +80,13 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 #reader figcaption{padding:13px 18px 15px;font-size:15px;background:#f4f3ed;line-height:1.7}
 #reader figcaption b{color:#9b442b}#reader figcaption small{display:block;margin-top:5px;color:var(--sub)}
 #zoom{width:min(96vw,1350px);padding:12px 16px;background:white}#zoomTitle{font-size:14px;overflow-wrap:anywhere}#zoomClose{padding:8px;flex-shrink:0}
-#zoomBody{overflow:auto;max-height:75vh}#zoomImg{display:block;width:100%;max-height:74vh;object-fit:contain;cursor:zoom-in}
+#zoomTools{gap:12px;font-size:14px;border-top:1px solid var(--line);margin-top:8px}
+#zoomTools button{padding:9px 0;color:var(--accent)}#zoomTools button:disabled{opacity:.35;cursor:default}
+#zoomCaption{font-size:14px;line-height:1.65;color:var(--sub);white-space:pre-wrap;overflow-wrap:anywhere}
+#showFigures{display:inline-flex;margin-top:14px;gap:6px;color:var(--accent);border-bottom:1px solid var(--line);font-size:15px}
+#zoomBody{overflow:auto;max-height:62vh}#zoomImg{display:block;width:100%;max-height:61vh;object-fit:contain;cursor:zoom-in}
 #zoomImg.full{width:max(1200px,150%);max-height:none;cursor:zoom-out}
-@media print{.enlarge span{display:none}.enlarge img{max-height:58vh}#reader figcaption{font-size:10pt}}
+@media print{#showFigures,.enlarge span{display:none}.enlarge img{max-height:58vh}#reader figcaption{font-size:10pt}}
 </style></head>
 <body>
 <header><div class="wrap bar">
@@ -113,7 +117,9 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 <article id="reader" hidden></article>
 <footer class="row"><span id="status"></span><a href="https://github.com/sunhuaicheng/papers" target="_blank" rel="noopener" id="repo">GitHub ↗</a></footer>
 </main>
-<dialog id="zoom" aria-labelledby="zoomTitle"><div class="row"><strong id="zoomTitle"></strong><button id="zoomClose">关闭 ✕</button></div><div id="zoomBody"><img id="zoomImg" alt=""></div></dialog>
+<dialog id="zoom" aria-labelledby="zoomTitle"><div class="row"><strong id="zoomTitle"></strong><button id="zoomClose">关闭 ✕</button></div><div id="zoomBody"><img id="zoomImg" alt=""></div>
+<div class="row" id="zoomTools"><button id="zoomPrev">← 上一图</button><span id="zoomCount" aria-live="polite"></span><button id="zoomNext">下一图 →</button></div>
+<div id="zoomCaption"></div></dialog>
 <dialog id="dialog"><div class="row"><h2>指定一篇论文</h2><button id="close" aria-label="关闭">✕</button></div>
 <p>复制指令到已配置的 Biomni 精读项目，或直接在下方导入讲义。PDF 请在 Biomni 中添加。</p>
 <div class="row" id="syncOptions" hidden><label for="delivery">精读完成后</label><select id="delivery" style="max-width:100%;font-size:14px"><option value="sync">同步到私有书架</option><option value="local">仅导出本机讲义</option></select></div>
@@ -185,18 +191,37 @@ function imageURI(f){
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="'+h+'" viewBox="0 0 800 '+h+'" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif">'+parts.join('')+'</svg>');
 }
 function figureHTML(f,n){
- return '<figure><button type="button" class="enlarge" aria-label="放大图 '+n+'"><img src="'+esc(imageURI(f))+'" alt="'+esc(f.alt)+'"><span>放大 ↗</span></button><figcaption><b>图 '+n+'</b>　'+esc(f.caption)+'<small>'+esc(f.source)+'</small></figcaption></figure>'
+ return '<figure><button type="button" class="enlarge" data-index="'+(n-1)+'" aria-label="放大图 '+n+'"><img src="'+esc(imageURI(f))+'" alt="'+esc(f.alt)+'"><span>放大 ↗</span></button><figcaption><b>图 '+n+'</b>　<span>'+esc(f.caption)+'</span><small>'+esc(f.source)+'</small></figcaption></figure>'
 }
 $('zoomClose').onclick=()=>$('zoom').close();
 $('zoom').onclose=()=>{$('zoomImg').removeAttribute('src');$('zoomImg').classList.remove('full')};
 $('zoomImg').onclick=()=>$('zoomImg').classList.toggle('full');
-$('reader').onclick=e=>{
- const img=e.target.closest('.enlarge')?.querySelector('img');
- if(!img)return;
- $('zoomImg').src=img.src;$('zoomImg').alt=img.alt;
+let galleryIndex=0;
+function showFigure(i){
+ const images=$('reader').querySelectorAll('.enlarge img');
+ if(!images[i])return;
+ galleryIndex=i;
+ const img=images[i],caption=img.closest('figure').querySelector('figcaption');
+ $('zoomImg').classList.remove('full');$('zoomImg').src=img.src;$('zoomImg').alt=img.alt;
  $('zoomTitle').textContent=img.alt;
- $('zoom').showModal();$('zoomBody').scrollTo(0,0)
+ $('zoomCaption').textContent=caption.querySelector('span').textContent+'\n'+caption.querySelector('small').textContent;
+ $('zoomCount').textContent=(i+1)+' / '+images.length;
+ $('zoomPrev').disabled=i===0;$('zoomNext').disabled=i===images.length-1;
+ if(!$('zoom').open)$('zoom').showModal();
+ $('zoomBody').scrollTo(0,0);$('zoom').scrollTo(0,0)
+}
+$('reader').onclick=e=>{
+ const btn=e.target.closest('.enlarge,#showFigures');
+ if(btn)showFigure(Number(btn.dataset.index||0));
 };
+$('zoomPrev').onclick=()=>showFigure(galleryIndex-1);
+$('zoomNext').onclick=()=>showFigure(galleryIndex+1);
+window.addEventListener('keydown',e=>{
+ if(!$('zoom').open)return;
+ if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+ if($('zoomImg').classList.contains('full'))return;
+ e.preventDefault();showFigure(galleryIndex+(e.key==='ArrowLeft'?-1:1))
+});
 function localRecord(data,id){
  const bad=()=>{throw new Error('需要一篇完整的 Paper Shelf 讲义 JSON，请检查字段、来源链接与阅读状态。')};
  const validText=v=>typeof v==='string' && v.trim().length>0;
@@ -351,6 +376,7 @@ function route(){
  if(!p){render();return}
  let figNo=0;
  $('reader').innerHTML='<div class="row"><a class="back" href="#">'+icon('back')+'返回书架</a><div class="actions">'+saveButton(p,true)+'<a href="'+esc(p.url)+'" target="_blank" rel="noopener" class="action">论文原文 ↗</a>'+(p.pdf?'<a class="action" target="_blank" href="'+p.pdf+'">配图讲义 PDF ↗</a>':'')+'<button class="action" id="print">打印 / 存为 PDF</button></div></div>'+meta(p)+'<h1>'+esc(p.title)+'</h1><p class="subtitle">'+esc(p.original)+'</p><p class="authors">'+esc(p.authors)+'</p><p class="summary">'+esc(p.summary)+'</p>'+p.sections.map(s=>'<section><h2>'+esc(s.heading)+'</h2><p>'+esc(s.body)+'</p>'+(s.figures||[]).map(f=>figureHTML(f,++figNo)).join('')+'<aside>依据　'+esc(s.source)+'</aside></section>').join('');
+ if(figNo)$('reader').querySelector('.summary').insertAdjacentHTML('afterend','<button id="showFigures">浏览全部 '+figNo+' 张图 ↗</button>');
  $('print').onclick=()=>window.print();
  if(p.status==='local'){
   const tools=$('reader').querySelector('.actions');
