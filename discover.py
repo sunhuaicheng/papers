@@ -137,7 +137,30 @@ def catalog(raw, overrides=None):
 def rss(raw, source):
     if b'<!ENTITY' in raw.upper():
         raise ValueError('unexpected XML entities')
-    root = ET.fromstring(raw)
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        # Recover independent RSS items when a single post has malformed XML.
+        # Parse just title, link and publication date; ignore HTML descriptions.
+        root = ET.Element('rss')
+        for block in raw.split(b'<item')[1:]:
+            if b'</item>' not in block:
+                continue
+            block = block.split(b'</item>',1)[0]
+            record = ET.Element('item')
+            for field in (b'title', b'link', b'pubDate'):
+                match = re.search(b'<'+field+rb'(?:\s[^>]*)?>(.*?)</'+field+b'>', block, re.S)
+                if not match:
+                    break
+                value = match[1].strip()
+                if value.startswith(b'<![CDATA[') and value.endswith(b']]>'):
+                    value = value[9:-3]
+                ET.SubElement(record,field.decode()).text=html.unescape(value.decode('utf8','replace'))
+            else:
+                root.append(record)
+        if not len(root):
+            raise
+        print('Recovered RSS metadata:',source,len(root))
     channel_date = root.findtext('.//channel/pubDate') or root.findtext('.//channel/lastBuildDate')
     for item in root.iter('item'):
         stamp = item.findtext('pubDate') or item.findtext('{http://purl.org/dc/elements/1.1/}date') or channel_date

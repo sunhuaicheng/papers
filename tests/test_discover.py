@@ -35,3 +35,11 @@ class Discovery(unittest.TestCase):
     def test_label_external_sources(self):
         rows=select({'Europe PMC':[('VHH antibody developability benchmark','https://example.org/a','2026-04-23','Test',[])]},date(2026,5,2))
         self.assertEqual(set(rows[0]['tags']),{'Antibody','VHH','Developability','Benchmark'})
+
+    def test_independent_rss_items(self):
+        raw=b"""<rss><channel><item><title>bad</title><description>unescaped & text</description></item>
+        <item><title><![CDATA[Protein & AI]]></title><link>https://example.org/p?q=1&amp;k=2</link>
+        <pubDate>Fri, 01 May 2026 14:00:00 GMT</pubDate><description>oops &</description></item></channel></rss>"""
+        self.assertEqual(list(rss(raw,'Test')),[('Protein & AI','https://example.org/p?q=1&k=2','2026-05-01','Test',[])])
+        with self.assertRaises(ValueError):
+            list(rss(b'<!ENTITY x "no">','Test'))

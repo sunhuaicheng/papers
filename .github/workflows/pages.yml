@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 12
     outputs:
       state: ${{ steps.seal.outputs.state }}
+      artifact: github-pages-${{ github.run_attempt }}
       checksum: ${{ steps.seal.outputs.checksum }}
     steps:
       - uses: actions/checkout@v6
@@ -50,6 +51,7 @@ jobs:
           echo "checksum=$(sha256sum locked/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: locked
   deploy:
     if: github.ref == 'refs/heads/main'
@@ -64,6 +66,8 @@ jobs:
     steps:
       - id: publish
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}
       - name: Verify encrypted public page and checksum
         env:
           SITE_URL: ${{ steps.publish.outputs.page_url }}
