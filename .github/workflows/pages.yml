@@ -35,3 +35,17 @@ jobs:
     steps:
       - id: publish
         uses: actions/deploy-pages@v4
+      - name: Check the public shelf after deployment
+        env:
+          SITE_URL: ${{ steps.publish.outputs.page_url }}
+        run: |
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 10 "${SITE_URL}?build=${GITHUB_SHA}" -o "$RUNNER_TEMP/shelf.html" &&
+              grep -q 'id="localFile"' "$RUNNER_TEMP/shelf.html" &&
+              grep -q 'id="reader"' "$RUNNER_TEMP/shelf.html"; then
+              echo "Reading shelf and local import are accessible"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

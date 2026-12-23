@@ -1,6 +1,6 @@
 # Paper Shelf · 指定论文精读书架
 
-在 Biomni Web 指定一篇论文，使用原版 [literature-to-lecture](https://github.com/Hronrad/literature-to-lecture/tree/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f) 精读。用附带的 publish-lecture 整理成中文网页讲义，借助 Biomni 的 GitHub 连接器写入 [sunhuaicheng/papers](https://github.com/sunhuaicheng/papers)。GitHub Actions 只构建书架和部署 Pages，不会调用 Biomni API 或自动搜索新论文。
+在 Biomni Web 指定一篇论文，使用原版 [literature-to-lecture](https://github.com/Hronrad/literature-to-lecture/tree/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f) 精读。用附带的 publish-lecture 整理成中文网页讲义，默认下载到本机，或明确选择公开并借助 Biomni 的 GitHub 连接器写入 [sunhuaicheng/papers](https://github.com/sunhuaicheng/papers)。GitHub Actions 只构建书架和部署 Pages，不会调用 Biomni API 或自动搜索新论文。
 
 ## 打开书架
 
@@ -10,11 +10,17 @@
 
 本仓库公开。所有提交过的文件都可能保留在 Git 历史里，包括构建未通过的文件。请勿提交原论文、内部项目笔记、密钥或受限材料。
 
+## 自己阅读
+
+书架网站公开，默认“仅本机”。完成下面的技能配置后，点 **添加文献**，复制指令到 Biomni Web 并附上论文。下载生成的 JSON，在 **添加文献 → 导入本机讲义** 中选择文件。网页不会把这份文件提交到 GitHub。仅本机模式无需设置 GitHub 连接器。打开本机讲义后可在阅读页移除。
+
+文件保存在当前浏览器的网站存储中，没有跨设备同步，也没有加密或登录保护。共用设备上的其他使用者可能读到。请保留下载的 JSON 备份，清除网站数据会删除本机记录。Biomni 处理论文时仍使用其云服务和账户额度。
+
 ## 配置 Biomni Web
 
 1. 从原作者仓库[下载本次核对过的版本](https://github.com/Hronrad/literature-to-lecture/archive/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f.zip)，解压，保留 SKILL.md、references 和 scripts。原仓库未标明开源许可证，本包不再分发其源码。
 2. 打开 [Biomni Web](https://biomni.phylo.bio/) 的 Skills → New skill → Upload skill。分别上传原版技能根目录和[本仓库](https://github.com/sunhuaicheng/papers/archive/refs/heads/main.zip) 解压后的 biomni/publish-lecture 文件夹。创建专门的论文项目，在项目设置的 Auto attached skills 中添加这两项。只对新任务生效。
-3. 在 Settings → Connectors 中连接 GitHub。用对 sunhuaicheng/papers 有写权限的账号授权。尽可能限于该仓库，检查 Tools 中能列目录、读取文件、创建和更新文件。若连接器呈灰色或没有文件写入工具，需由工作区管理员开放后再用。只在连接器授权界面处理凭证。
+3. 仅公开发布需要此步。在 Settings → Connectors 中连接 GitHub。用对 sunhuaicheng/papers 有写权限的账号授权。尽可能限于该仓库，检查 Tools 中能列目录、读取文件、创建和更新文件。若连接器呈灰色或没有文件写入工具，需由工作区管理员开放后再用。只在连接器授权界面处理凭证。
 4. 新建任务，附上 PDF 或指定 DOI。可从网页“添加文献”复制指令。按钮只生成指令，无需把凭证放进网页。示例首次试跑如下。
 
 > 请用 literature-to-lecture 精读我附上的一篇论文，给熟悉机器学习的研究者写约 6–10 页中文配图讲义，可按覆盖需要加页。核对原文和配图后，用 publish-lecture 整理完整网页讲义。这次只给我查看待发布的 JSON，不提交。
@@ -23,7 +29,7 @@
 
 > 请用 publish-lecture 将这份讲义通过 GitHub MCP 公开提交到 sunhuaicheng/papers 的 main 分支。回读核对并返回 commit 链接。不要上传原始 PDF 或私人材料。
 
-此后可直接使用网页给出的一步式指令。如果 Biomni 缺少写入权限，可把它输出的 JSON 放进 GitHub 的 papers/ 目录，提交后会自动重新构建。连接器是否支持文件写入、是否逐次授权，取决于你的工作区设置。
+此后可在“添加文献”中切换到“公开发布到 GitHub”，复制对应指令。如果 Biomni 缺少写入权限，可把它输出的 JSON 放进 GitHub 的 papers/ 目录，提交后会自动重新构建。连接器是否支持文件写入、是否逐次授权，取决于你的工作区设置。
 
 ## 文件约定与排查
 

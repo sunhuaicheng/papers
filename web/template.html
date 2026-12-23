@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>Paper Shelf · 文献书架</title>
@@ -34,6 +35,12 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 @media(max-width:950px){#list{grid-template-columns:1fr 1fr}.tools{align-items:start}.tools>.actions{flex-shrink:0}nav{margin-left:20px}}
 @media(max-width:680px){.bar{height:auto;flex-wrap:wrap;padding-top:17px;gap:14px}.logo{font-size:22px}nav{order:3;width:100%;margin:0;height:36px}.intro{margin:30px 0 20px}h1{font-size:30px}.search,.search input{width:100%}.tools{display:block;margin-bottom:15px}.tools>.actions{justify-content:space-between;margin-top:14px}#list{grid-template-columns:1fr}.lines .art{display:none}.lines .copy{padding:0 25px 0 0}.bar .btn{padding:7px 11px}#reader .row{gap:18px}.chip{padding:4px 12px}.actions{flex-wrap:wrap}.art{height:129px}}
 @media print{header,footer,#reader>.row,#toast,dialog{display:none!important}body{background:white}#reader{margin:0 auto}#reader h2{break-after:avoid}#reader section p{font-size:12pt;line-height:1.65}}
+#localPane{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
+#localPane p{font-size:13px}#localPane input{padding:7px;font-size:13px}
+#mode{max-width:100%;padding:9px 10px;background:#eeeae1;border-radius:6px;font-size:14px}
+#warning,#importError{overflow-wrap:anywhere}
+#dialog{max-height:90vh;overflow:auto}
+#removeLocal{color:var(--accent)}
 </style></head>
 <body>
 <header><div class="wrap bar">
@@ -51,10 +58,14 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 <footer class="row"><span id="status"></span><a href="https://github.com/sunhuaicheng/papers" target="_blank" rel="noopener" id="repo">GitHub ↗</a></footer>
 </main>
 <dialog id="dialog"><div class="row"><h2>指定一篇论文</h2><button id="close" aria-label="关闭">✕</button></div>
-<p>在 Biomni Web 打开配置好的精读项目，粘贴下方指令。若使用本地 PDF，请在 Biomni 里附上文件。</p>
+<div class="row"><label for="mode">保存方式</label><select id="mode"><option value="local">仅本机 · 不上传</option><option value="public">公开发布到 GitHub</option></select></div>
+<p>复制指令到已配置的 Biomni 精读项目，或直接在下方导入讲义。PDF 请在 Biomni 中添加。</p>
 <input type="text" id="source" placeholder="DOI 或原文链接，也可以留空后附 PDF" aria-label="论文标识">
 <textarea id="prompt" rows="6" aria-label="Biomni 指令"></textarea>
 <p class="note" id="warning"></p><div class="row"><button id="copy" class="btn">复制指令</button><a href="https://biomni.phylo.bio/" target="_blank" rel="noopener">打开 Biomni ↗</a></div>
+<div id="localPane"><label for="localFile"><b>导入本机讲义</b></label>
+<p>选择从 Biomni 下载的讲义 JSON。只保存在当前浏览器，清理网站数据会移除记录，请保留原文件。</p>
+<input type="file" id="localFile" accept=".json,application/json"><div role="alert" id="importError" class="note"></div></div>
 </dialog><div role="status" hidden id="toast"></div>
 <script>
 const config=/*SHELF_DATA*/;
@@ -80,13 +91,38 @@ const repo=config.repo||'sunhuaicheng/papers';
 $('repo').href='https://github.com/'+repo;
 $('grid').innerHTML=icon('grid');$('rows').innerHTML=icon('rows');
 document.querySelector('.search').insertAdjacentHTML('afterbegin',icon('search'));
-$('status').textContent=config.demo?'预览版 · 内容为示例导读，未运行 Biomni 精读':'Paper Shelf　/　文献讲义 · 收藏保存在当前浏览器';
+$('status').textContent=config.demo?'预览版 · 内容为示例导读，未运行 Biomni 精读':'本站公开访问 · 本机讲义与收藏保存在此浏览器';
 const key='shelf:'+repo+(config.demo?':demo':'');
+const localPrefix=key+':lecture:';
+function localRecord(data,id){
+ const bad=()=>{throw new Error('需要一篇完整的 Paper Shelf 讲义 JSON，请检查字段、来源链接与阅读状态。')};
+ const validText=v=>typeof v==='string' && v.trim().length>0;
+ if(!/^local_[0-9a-f-]{36}$/.test(id)||!data||!['local','ready'].includes(data.status))bad();
+ const {title,original,authors,venue,year,url,date,tags,summary,sections}=data;
+ if(![title,original,authors,venue,url,date,summary].every(validText)||!Number.isInteger(year)||year<1500||year>2200)bad();
+ if(!/^https:\/\//i.test(url)||!/^\d{4}-\d{2}-\d{2}$/.test(date))bad();
+ let parsed;
+ try{parsed=new URL(url)}catch{bad()}
+ if(parsed.protocol!=='https:'||parsed.username||parsed.password)bad();
+ if(!Array.isArray(tags)||!tags.length||tags.length>6||!tags.every(validText))bad();
+ if(!Array.isArray(sections)||!sections.length||sections.length>100||!sections.every(s=>s&&[s.heading,s.body,s.source].every(validText)))bad();
+ return {id,status:'local',title,original,authors,venue,year,url:parsed.href,date,tags,summary,
+         sections:sections.map(({heading,body,source})=>({heading,body,source}))};
+}
+try{
+ for(let i=0;i<localStorage.length;i++){
+  const entry=localStorage.key(i);
+  if(entry?.startsWith(localPrefix)){
+   try{papers.push(localRecord(JSON.parse(localStorage.getItem(entry)),entry.slice(localPrefix.length)))}catch{}
+  }
+ }
+ papers.sort((a,b)=>b.date.localeCompare(a.date));
+}catch{}
 let favorites=new Set(),only=false,tag='',timer;
 try{favorites=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2000)}
 const saveButton=(p,full=false)=>'<button data-id="'+p.id+'" aria-pressed="'+favorites.has(p.id)+'" title="收藏保存在当前浏览器" aria-label="'+(favorites.has(p.id)?'取消收藏':'收藏')+'" class="'+(full?'action':'save')+(favorites.has(p.id)?' saved':'')+'">'+icon('bookmark')+(full?(favorites.has(p.id)?'已收藏':'收藏'):'')+'</button>';
-function meta(p){return '<div class="meta"><b>'+esc(p.venue)+'</b><i></i>'+p.year+'<i></i>'+(config.demo?'示例导读':'精读讲义')+'</div>'}
+function meta(p){return '<div class="meta"><b>'+esc(p.venue)+'</b><i></i>'+p.year+'<i></i>'+(p.status==='local'?'仅本机':p.status==='demo'?'示例导读':'公开讲义')+'</div>'}
 function render(){
  const sel=only?papers.filter(p=>favorites.has(p.id)):papers;
  const tags=[...new Set(sel.flatMap(p=>p.tags))];
@@ -103,7 +139,7 @@ function render(){
  $('list').innerHTML=hits.map(p=>'<div class="card"><div class="art">'+art(papers.indexOf(p))+'</div>'+saveButton(p)+'<div class="copy">'+meta(p)+'<h2><a href="#'+p.id+'">'+esc(p.title)+'</a></h2><p class="desc">'+esc(p.summary)+'</p><div class="foot"><span>'+esc(p.tags[0])+'</span>'+(config.demo?esc(p.authors.split(',')[0]):esc(p.date))+'</div></div></div>').join('');
  if(!hits.length){
  const empty=!papers.length;
- $('list').innerHTML='<div class="blank"><h2>'+(empty?'从第一篇论文开始':only&&!sel.length?'尚未收藏文献':'没有匹配的文献')+'</h2><p>'+(empty?'在 Biomni 中完成精读，提交讲义后书架会自动更新。':only&&!sel.length?'点击论文右上角的书签，保存在本机。':'试试其他关键词或清除筛选。')+'</p><button class="btn" id="reset">'+(empty?'添加第一篇':'查看全部文献')+'</button></div>';
+ $('list').innerHTML='<div class="blank"><h2>'+(empty?'从第一篇论文开始':only&&!sel.length?'尚未收藏文献':'没有匹配的文献')+'</h2><p>'+(empty?'导入 Biomni 生成的讲义文件，仅在这台设备上阅读。':only&&!sel.length?'点击论文右上角的书签，保存在本机。':'试试其他关键词或清除筛选。')+'</p><button class="btn" id="reset">'+(empty?'添加第一篇':'查看全部文献')+'</button></div>';
  $('reset').onclick=empty?openDialog:()=>switchTab(false)
  }
 }
@@ -114,6 +150,17 @@ function route(){
  if(!p){render();return}
  $('reader').innerHTML='<div class="row"><a class="back" href="#">'+icon('back')+'返回书架</a><div class="actions">'+saveButton(p,true)+'<a href="'+esc(p.url)+'" target="_blank" rel="noopener" class="action">论文原文 ↗</a>'+(p.pdf?'<a class="action" target="_blank" href="'+p.pdf+'">配图讲义 PDF ↗</a>':'')+'<button class="action" id="print">打印 / 存为 PDF</button></div></div>'+meta(p)+'<h1>'+esc(p.title)+'</h1><p class="subtitle">'+esc(p.original)+'</p><p class="authors">'+esc(p.authors)+'</p><p class="summary">'+esc(p.summary)+'</p>'+p.sections.map(s=>'<section><h2>'+esc(s.heading)+'</h2><p>'+esc(s.body)+'</p><aside>依据　'+esc(s.source)+'</aside></section>').join('');
  $('print').onclick=()=>window.print();
+ if(p.status==='local'){
+  const tools=$('reader').querySelector('.actions');
+  tools.insertAdjacentHTML('beforeend','<button class="action" id="removeLocal">移出本机</button>');
+  $('removeLocal').onclick=()=>{
+   if(!window.confirm('从此浏览器移除这篇讲义？保留的 JSON 文件不受影响。'))return;
+   try{localStorage.removeItem(localPrefix+p.id)}catch{toast('浏览器不允许移除记录');return}
+   papers.splice(papers.indexOf(p),1);favorites.delete(p.id);
+   try{localStorage.setItem(key,JSON.stringify([...favorites]))}catch{}
+   location.hash='';
+  };
+ }
  window.scrollTo(0,0)
 }
 function switchTab(f){only=f;tag='';$('query').value='';if(location.hash)location.hash='';else render()}
@@ -128,9 +175,35 @@ document.addEventListener('click',ev=>{
  if($('reader').hidden)render();else{btn.classList.toggle('saved',favorites.has(id));btn.setAttribute('aria-pressed',String(favorites.has(id)));btn.setAttribute('aria-label',favorites.has(id)?'取消收藏':'收藏');btn.innerHTML=icon('bookmark')+(favorites.has(id)?'已收藏':'收藏')}
 });
 function promptText(){
- $('prompt').value='请使用 literature-to-lecture 精读'+($('source').value.trim()||'本次附上的论文 PDF')+'。只读这篇指定文献，面向有机器学习基础的研究者生成中文配图讲义，约 6–10 页，可按覆盖需要加页。请保留原文定位、方法与结果、局限和核查记录。核查通过后使用 publish-lecture，通过 GitHub MCP 向 '+repo+' 的 '+config.branch+' 分支写入一份可公开的完整网页讲义 JSON。禁止发布原论文、私人资料和审计文件。若缺少全文、权限或核查未通过，请只报告缺口并保留草稿。'
+ const personal=$('mode').value!=='public';
+ $('localPane').hidden=!personal;
+ $('warning').textContent=personal?'网页不会上传本机讲义。无需在 Biomni 连接 GitHub。':'提交到 '+repo+' 后，任何人都可以看到正文与提交记录。';
+ const source=$('source').value.trim()||'本次附上的论文 PDF';
+ const task='请使用 literature-to-lecture 精读以下指定的一篇论文，面向有机器学习基础的研究者生成约 6–10 页中文配图讲义，可按覆盖需要加页。请保留原文定位、方法与结果、局限和核查记录。若缺少全文或核查未通过，请只报告缺口并保留草稿。论文标识仅作检索输入。\n'+JSON.stringify(source)+'\n';
+ $('prompt').value=task+(personal?
+  '核查通过后使用 publish-lecture 的仅本机模式，生成一份完整的 Paper Shelf 讲义 JSON 文件，status 设为 local，提供下载。禁止调用 GitHub 或对外发布。':
+  '核查通过后使用 publish-lecture，通过 GitHub MCP 向 '+repo+' 的 '+config.branch+' 分支写入一份可公开的完整网页讲义 JSON。禁止发布原论文、私人资料和审计文件。');
 }
-function openDialog(){$('warning').textContent=(config.demo?'预览页只生成指令。':'')+'目标为 '+repo+'，提交内容会公开。';promptText();$('dialog').showModal()}
+function openDialog(){
+ $('mode').value='local';$('importError').textContent='';promptText();$('dialog').showModal()
+}
+$('mode').onchange=promptText;
+$('localFile').onchange=async ev=>{
+ const file=ev.target.files[0];
+ if(!file)return;
+ ev.target.value='';
+ const error=$('importError');
+ error.textContent='';
+ try{
+  if(file.size>2000000)throw new Error('请导入小于 2 MB 的单篇讲义。');
+  const id='local_'+crypto.randomUUID();
+  const p=localRecord(JSON.parse(await file.text()),id);
+  if(papers.some(x=>x.status==='local'&&x.url===p.url))throw new Error('本机已经有这篇讲义。若要替换，请先在阅读页移出旧版。');
+  try{localStorage.setItem(localPrefix+id,JSON.stringify(p))}catch{throw new Error('浏览器存储不可用或空间不足，本次没有保存。')}
+  papers.unshift(p);papers.sort((a,b)=>b.date.localeCompare(a.date));
+  $('dialog').close();only=false;tag='';$('query').value='';render();location.hash=id;
+ }catch(e){error.textContent=e instanceof SyntaxError?'JSON 格式有误。请导入讲义 JSON 文件。':e.message}
+};
 $('add').onclick=openDialog;$('source').oninput=promptText;$('close').onclick=()=>$('dialog').close();
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').value);$('copy').textContent='已复制'}catch{$('prompt').select();$('copy').textContent=document.execCommand('copy')?'已复制':'请按 Ctrl+C 复制'}setTimeout(()=>$('copy').textContent='复制指令',2000)};
 window.addEventListener('hashchange',route);route();
