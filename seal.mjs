@@ -3,9 +3,9 @@ import { randomBytes, pbkdf2Sync, createCipheriv, createDecipheriv } from 'node:
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 const password = process.env.SHELF_PASSWORD;
-if (!password || [...password].length < 20) throw Error('Set SHELF_PASSWORD in Actions secrets (20 or more characters).');
+if (!password?.trim()) throw Error('Set a nonblank SHELF_PASSWORD in Actions secrets.');
 const page=readFileSync('dist/index.html');
-const salt=randomBytes(16),iv=randomBytes(12),iterations=600000;
+const salt=randomBytes(16),iv=randomBytes(12),iterations=1800000;
 const key=pbkdf2Sync(password,salt,iterations,32,'sha256');
 const cipher=createCipheriv('aes-256-gcm',key,iv);
 const encrypted=Buffer.concat([cipher.update(page),cipher.final(),cipher.getAuthTag()]);
@@ -13,8 +13,12 @@ const box=JSON.stringify({iterations,salt:salt.toString('base64'),iv:iv.toString
 const check=createDecipheriv('aes-256-gcm',key,iv);
 check.setAuthTag(encrypted.subarray(-16));
 assert(Buffer.concat([check.update(encrypted.subarray(0,-16)),check.final()]).equals(page));
-const locked=readFileSync('web/lock.html','utf8').replace('/*SEALED*/',box);
-assert(locked.includes(box) && !locked.includes(password) && !locked.includes('const config={"papers"'));
+// Check the output structure, since short strings may occur coincidentally in base64.
+const template=readFileSync('web/lock.html','utf8');
+const locked=template.replace('/*SEALED*/',box);
+assert.deepEqual(Object.keys(JSON.parse(box)),['iterations','salt','iv','data']);
+assert(locked.replace(box,'/*SEALED*/')===template);
+assert(locked.includes(box) && !locked.includes('const config={"papers"'));
 rmSync('locked',{recursive:true,force:true});
 mkdirSync('locked');
 writeFileSync('locked/index.html',locked);

@@ -38,11 +38,11 @@ jobs:
         env:
           SHELF_PASSWORD: ${{ secrets.SHELF_PASSWORD }}
         run: |
-          if node -e 'process.exit([...(process.env.SHELF_PASSWORD || "")].length >= 20 ? 0 : 1)'; then
+          if node -e 'process.exit(process.env.SHELF_PASSWORD?.trim() ? 0 : 1)'; then
             node seal.mjs
             echo "state=unlock" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Waiting for SHELF_PASSWORD of at least 20 characters. Publishing an empty maintenance page only."
+            echo "::warning::Missing or blank SHELF_PASSWORD. Publishing an empty maintenance page only."
             mkdir locked
             cp web/standby.html locked/index.html
             echo "state=standby" >> "$GITHUB_OUTPUT"

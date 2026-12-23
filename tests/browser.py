@@ -7,7 +7,7 @@ fixture = dict(items=[dict(title="Protein language model test",url="https://exam
                topics=["抗体","蛋白质","PLM","LLM","AI"],updated="2026-01-01",failed=[])
 Path('discover.json').write_text(json.dumps(fixture))
 subprocess.run(['python3','build.py','--repo','sunhuaicheng/papers'], check=True)
-pwd=secrets.token_urlsafe(27)
+pwd=secrets.token_urlsafe(9)
 def seal(pw):
  subprocess.run(['node','seal.mjs'],env=dict(os.environ,SHELF_PASSWORD=pw),check=True)
 seal(pwd)
@@ -40,7 +40,7 @@ with sync_playwright() as pw:
  p.set_input_files('#localFile',{'name':'demo.json','mimeType':'application/json','buffer':json.dumps(x).encode()})
  p.wait_for_selector('#reader h1')
  raw=p.evaluate('JSON.stringify(localStorage)')
- assert 'Protein language model test' not in raw and 'ESMFold' not in raw and 'v1.' in raw
+ assert 'Protein language model test' not in raw and 'ESMFold' not in raw and 'v2.' in raw
  p.click('#lock');p.wait_for_selector('#pass')
  enter(pwd);p.wait_for_selector('#reader h1')
  p.click('#discover')

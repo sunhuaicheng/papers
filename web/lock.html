@@ -27,9 +27,9 @@ const b64=bytes=>{
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const random=n=>crypto.getRandomValues(new Uint8Array(n));
 const el=id=>document.getElementById(id);
-async function derive(password,salt){
+async function derive(password,salt,iterations){
  const material=await crypto.subtle.importKey('raw',utf.encode(password),'PBKDF2',false,['deriveKey']);
- return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:box.iterations},material,
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations},material,
     {name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
 async function decrypt(payload,key,name){
@@ -43,27 +43,33 @@ async function localStore(password,previous){
  try{storage=window.localStorage; if(!storage.getItem(saltId))storage.setItem(saltId,b64(random(16)))}catch{
    return {length:0,getItem:()=>null,setItem:async()=>{throw Error('storage unavailable')},removeItem:()=>{}}
  }
- const salt=bytes(storage.getItem(saltId)),key=await derive(password,salt);
- let oldKey;
+ // Keep local format versions independent of the website's future KDF settings.
+ const salt=bytes(storage.getItem(saltId)),key=await derive(password,salt,1800000);
+ let oldKey,legacyKey,oldLegacyKey;
  async function save(name,value){
    const iv=random(12);
    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode(name)},key,utf.encode(value));
-   storage.setItem(name,'v1.'+b64(iv)+'.'+b64(new Uint8Array(encrypted)));
+   storage.setItem(name,'v2.'+b64(iv)+'.'+b64(new Uint8Array(encrypted)));
    data.set(name,value)
  }
  for(const name of Object.keys(storage)){
    if(name!==base && name!==base+':queue' && !name.startsWith(base+':lecture:'))continue;
    const raw=storage.getItem(name);
-   if(raw.startsWith('v1.')){
-     const [,iv,payload]=raw.split('.');
-     try{data.set(name,await decrypt({iv,data:payload},key,name))}
+   if(raw.startsWith('v1.')||raw.startsWith('v2.')){
+     const [version,iv,payload]=raw.split('.');
+     const legacy=version==='v1';
+     if(legacy)legacyKey??=await derive(password,salt,600000);
+     let value,migrate=legacy;
+     try{value=await decrypt({iv,data:payload},legacy?legacyKey:key,name)}
      catch{
        if(!previous)throw Error('old');
-       oldKey??=await derive(previous,salt);
-       let value;
-       try{value=await decrypt({iv,data:payload},oldKey,name)}catch{throw Error('old')}
-       await save(name,value)
+       if(legacy)oldLegacyKey??=await derive(previous,salt,600000);
+       else oldKey??=await derive(previous,salt,1800000);
+       try{value=await decrypt({iv,data:payload},legacy?oldLegacyKey:oldKey,name)}catch{throw Error('old')}
+       migrate=true
      }
+     if(migrate)await save(name,value);
+     else data.set(name,value)
    }else await save(name,raw)
  }
  return {get length(){return data.size},key:i=>[...data.keys()][i],getItem:k=>data.get(k)??null,
@@ -80,7 +86,7 @@ el('unlock').onsubmit=async event=>{
  let page;
  try{
   if(!crypto.subtle)throw Error('https');
-  page=await decrypt(box,await derive(input.value,bytes(box.salt)));
+  page=await decrypt(box,await derive(input.value,bytes(box.salt),box.iterations));
   window.shelfStore=await localStore(input.value,el('previous').value)
  }catch(error){
   btn.disabled=false;btn.textContent='解锁';
