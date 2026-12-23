@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     outputs:
+      state: ${{ steps.seal.outputs.state }}
       checksum: ${{ steps.seal.outputs.checksum }}
     steps:
       - uses: actions/checkout@v6
@@ -37,7 +38,15 @@ jobs:
         env:
           SHELF_PASSWORD: ${{ secrets.SHELF_PASSWORD }}
         run: |
-          node seal.mjs
+          if node -e 'process.exit([...(process.env.SHELF_PASSWORD || "")].length >= 20 ? 0 : 1)'; then
+            node seal.mjs
+            echo "state=unlock" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Waiting for SHELF_PASSWORD of at least 20 characters. Publishing an empty maintenance page only."
+            mkdir locked
+            cp web/standby.html locked/index.html
+            echo "state=standby" >> "$GITHUB_OUTPUT"
+          fi
           echo "checksum=$(sha256sum locked/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
         with:
@@ -58,16 +67,30 @@ jobs:
       - name: Verify encrypted public page and checksum
         env:
           SITE_URL: ${{ steps.publish.outputs.page_url }}
+          STATE: ${{ needs.build.outputs.state }}
           EXPECTED: ${{ needs.build.outputs.checksum }}
         run: |
           for attempt in {1..12}; do
             if curl --fail --silent --show-error --max-time 10 "${SITE_URL}?build=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -o "$RUNNER_TEMP/shelf.html" &&
-              grep -q 'id="unlock"' "$RUNNER_TEMP/shelf.html" &&
+              grep -Fq "id=\"$STATE\"" "$RUNNER_TEMP/shelf.html" &&
               ! grep -q 'id="localFile"' "$RUNNER_TEMP/shelf.html" &&
               echo "$EXPECTED  $RUNNER_TEMP/shelf.html" | sha256sum -c -; then
-              echo "Verified locked shelf"
+              echo "Verified protected deployment: $STATE"
               exit 0
             fi
             sleep 5
           done
           exit 1
+  browser:
+    if: github.event_name != 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Exercise Chrome with a temporary password and a local fixture
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks/bin/python" -m pip install -q playwright==1.56.0
+          "$RUNNER_TEMP/checks/bin/python" tests/browser.py

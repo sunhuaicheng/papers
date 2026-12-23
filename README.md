@@ -18,7 +18,7 @@
 
 ## 密码与隐私
 
-[仓库 Actions secrets](https://github.com/sunhuaicheng/papers/settings/secrets/actions) 中设置 SHELF_PASSWORD，使用密码管理器生成的独立随机密码，至少 20 个字符。设置或修改后在 Actions 运行一次工作流。密钥缺失或过短会阻止新版本发布。不要在代码、聊天、日志或 Issue 中填写密码。
+[仓库 Actions secrets](https://github.com/sunhuaicheng/papers/settings/secrets/actions) 中设置 SHELF_PASSWORD，使用密码管理器生成的独立随机密码，至少 20 个字符。设置或修改后在 Actions 运行一次工作流。密钥缺失或过短时只发布无任何文献或输入框的锁定提示页。不要在代码、聊天、日志或 Issue 中填写密码。
 
 GitHub Pages 入口、仓库源码、关注方向和 Actions 日志公开。只有打包后的书架页面用 AES-256-GCM 加密，使用 PBKDF2-SHA256、随机盐和 600000 次迭代。只部署 locked/index.html。密码在浏览器本地解锁，闲置 15 分钟或刷新即锁定。这是静态内容加密，不包含用户身份认证。下载密文的人可以离线尝试密码。请保护 GitHub 账号及代码写入权限，保持同一网站域名下的其他项目可信。
 
