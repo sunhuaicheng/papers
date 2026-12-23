@@ -5,7 +5,11 @@ import { strict as assert } from 'node:assert';
 const password = process.env.SHELF_PASSWORD;
 if (!password?.trim()) throw Error('Set a nonblank SHELF_PASSWORD in Actions secrets.');
 const page=readFileSync(process.argv[2]==='--stdin' ? 0 : 'dist/index.html');
-assert(page.length>0 && page.includes('id="reader"') && page.includes('id="localFile"'));
+if (!page.length) {
+  console.error('No page received. Keeping the previous deployment.');
+  process.exit(1);
+}
+assert(page.includes('id="reader"') && page.includes('id="localFile"'));
 const salt=randomBytes(16),iv=randomBytes(12),iterations=1800000;
 const key=pbkdf2Sync(password,salt,iterations,32,'sha256');
 const cipher=createCipheriv('aes-256-gcm',key,iv);

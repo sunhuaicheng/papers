@@ -32,7 +32,7 @@ jobs:
           if [[ "$TIMER" == '17 1-23 * * *' ]]; then
             python3 private_shelf.py --check
           else
-            echo "build=true" >> "$GITHUB_OUTPUT"
+            python3 private_shelf.py --preflight
           fi
   build:
     needs: check

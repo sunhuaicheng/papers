@@ -19,6 +19,23 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
+def reader_token(raw):
+    # Accept a copied header or shell assignment, never log the supplied value.
+    value = raw.strip()
+    if not value:
+        return ''
+    def unquote(text):
+        if len(text)>=2 and text[0] in ('"',"'","`") and text[-1]==text[0]:
+            return text[1:-1].strip()
+        return text
+    value = re.sub(r'^SHELF_READ_TOKEN\s*=\s*','',unquote(value),count=1)
+    value = re.sub(r'^(?:Authorization:\s*)?(?:Bearer|token)\s+', '',
+                   unquote(value),count=1,flags=re.I)
+    value = unquote(value)
+    if not value or not value.isascii() or any(c.isspace() or not c.isprintable() for c in value) or '://' in value or value=='SHELF_READ_TOKEN':
+        sys.exit('Invalid SHELF_READ_TOKEN format. Paste only the generated token in the website repository Actions secret.')
+    return value
+
 def client(token):
     check(token and token.strip(), 'no token')
     opener = build_opener(NoRedirect())
@@ -82,9 +99,10 @@ def lectures(get):
     return sorted(records,key=lambda r:r['date'],reverse=True)
 
 def main():
-    token = os.getenv('SHELF_READ_TOKEN','').strip()
-    if sys.argv[1:] == ['--check']:
-        enabled = token and recently_updated(verify(client(token)), datetime.now(timezone.utc))
+    token = reader_token(os.getenv('SHELF_READ_TOKEN',''))
+    if sys.argv[1:] in (['--check'],['--preflight']):
+        info = verify(client(token)) if token else None
+        enabled = sys.argv[1]=='--preflight' or (info and recently_updated(info, datetime.now(timezone.utc)))
         with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as stream:
             print('build=' + ('true' if enabled else 'false'),file=stream)
         return
@@ -101,6 +119,10 @@ if __name__=='__main__':
     try:
         main()
     except HTTPError as exc:
+        if exc.code==401:
+            sys.exit('HTTP 401: GitHub rejected the reader credential. Replace SHELF_READ_TOKEN with a valid token in the website repository Actions secrets.')
+        if exc.code in (403,404):
+            sys.exit('HTTP %d: check private repository selection, Contents read permission and main branch.' % exc.code)
         sys.exit('Private repository read failed (HTTP %d). Check the reader permission and main branch.' % exc.code)
     except Exception:
         sys.exit('Private sync stopped. Check repository visibility, file paths and format. No deployment.')

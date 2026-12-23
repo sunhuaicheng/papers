@@ -3,7 +3,7 @@ import json
 import unittest
 from datetime import datetime, timezone
 from build import ROOT,render
-from private_shelf import lectures, REPO, recently_updated
+from private_shelf import lectures, REPO, recently_updated, reader_token
 
 class PrivateShelf(unittest.TestCase):
     def setUp(self):
@@ -64,3 +64,12 @@ class PrivateShelf(unittest.TestCase):
         now=datetime(2026,12,23,9,17,tzinfo=timezone.utc)
         self.assertTrue(recently_updated({'pushed_at':'2026-12-23T08:17:00Z'},now))
         self.assertFalse(recently_updated({'pushed_at':'2026-12-23T03:01:00Z'},now))
+
+    def test_reader_input(self):
+        self.assertEqual(reader_token('  '),'')
+        for value in ['example_only', 'Bearer example_only', '  "example_only"  ', 'Authorization: Bearer example_only', 'SHELF_READ_TOKEN="example_only"']:
+            self.assertEqual(reader_token(value),'example_only')
+        for value in ['wrong\nvalue', 'SHELF_READ_TOKEN', 'https://example.org', '""', 'SHELF_READ_TOKEN=']:
+            with self.assertRaises(SystemExit) as exc:
+                reader_token(value)
+            self.assertNotIn('wrong',str(exc.exception))
