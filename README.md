@@ -6,7 +6,7 @@
 
 打开网站并解锁。文献发现分为主库、Refs 和待精读。点击多个英文标签只显示同时命中的文献，例如 LLM 和 Antibody。点击条目上的标签也能筛选。支持按年份、来源、关键词组合查询，默认按发表日期排列。移动端可展开全部标签。点击原文标题查看来源，点击「待精读」加入本机列表。点击「Biomni 精读」会填入来源链接，复制指令后粘贴到 Biomni Web。必要时自己附上有权使用的全文。下载生成的讲义 JSON，回到「添加文献」导入。日常采集无需大模型密钥，也不会自动发起精读。
 
-使用 Biomni 时，在 Skills 中分别添加 [literature-to-lecture](https://github.com/Hronrad/literature-to-lecture) 和 [publish-lecture](biomni/publish-lecture/SKILL.md)，在论文项目中附加两项技能。仅本机模式无需 GitHub 写入权限。私有同步模式需要另行授权。Biomni 仍会在云端处理论文并使用账户额度。
+使用 Biomni 时，在 Skills 中分别添加 [私有仓库中的两份配图技能](https://github.com/sunhuaicheng/papers-private/tree/main/skills)，在论文项目中附加两项技能。仅本机模式无需 GitHub 写入权限。私有同步模式需要另行授权。Biomni 仍会在云端处理论文并使用账户额度。
 
 <a id="private-sync"></a>
 ## 私有讲义同步
@@ -17,11 +17,15 @@
    - Name 填 `GitHub Papers`，Server URL 填 `https://api.githubcopilot.com/mcp/`，Authentication 选 Personal access token。
    - 用 sunhuaicheng 创建[独立写入令牌](https://github.com/settings/personal-access-tokens/new?name=Biomni-Papers&target_name=sunhuaicheng&contents=write&expires_in=90)，Only select repositories 仅选 papers-private，Contents 选 Read and write。保存并启用连接器，点 Connect，只在授权窗口粘贴令牌。不要把令牌发到聊天中或替换 SHELF_READ_TOKEN。
    - 在 Tools 中确认可用 search_repositories、get_file_contents 和 create_or_update_file。令牌权限覆盖整个所选仓库，目录限制由发布指令约定。首次使用先让 Biomni 仅用 GitHub Papers 读取 main 分支的 papers/README.md，不显示正文，不写入。读取成功只能确认读权限。连接不可用时可[手动上传 JSON](https://github.com/sunhuaicheng/papers-private/upload/main/papers)。
-4. 在 Biomni 更新 [publish-lecture](biomni/publish-lecture/SKILL.md) 后使用新任务。已有讲义无需重新精读，可以直接将完整 JSON 保存到私有仓库 main 分支 papers/ 目录。使用小写英文、数字和连字符命名，文件不能大于 2 MB。导入接受 ready、private 或 local。未核查的草稿不要放入这个目录。
+4. 在 Biomni 更新 [两份技能](https://github.com/sunhuaicheng/papers-private/tree/main/skills) 后使用新任务。移除项目自动附加列表中的旧副本。使用配图版时，要求逐张比对 PDF 和网页配图，缺图时保留草稿。旧纯文字讲义仍可阅读。使用小写英文、数字和连字符命名，文件不能大于 2 MB。导入接受 ready、private 或 local。未核查的草稿不要放入这个目录。
 5. 在[工作流](https://github.com/sunhuaicheng/papers/actions/workflows/pages.yml) 点 Run workflow，选择 main。成功后重新打开书架，页脚会显示“私有书架已连接”，添加文献时默认生成私有同步指令，也可切回仅本机。原有本机讲义不会自动上传。
 6. 北京时间每日 08:17 完整刷新，其他小时的第 17 分钟检查最近 90 分钟内的推送。GitHub 定时任务可能延迟。密钥过期或权限失效后请更新并重新运行。若尚未设置读取令牌，书架只显示本机导入和文献发现。删除令牌后再次构建也会回到此模式。
 
 书架只读取私有仓库 main 分支 papers/ 下普通 JSON 文件，不执行该仓库的代码。讲义 JSON 总大小上限 24 MB。仓库公开、格式错误或授权失效会中止同步并保留上一个部署。公开站点发布的是加密后的 HTML，知道密码的人可以解密全部同步讲义。请使用独立强密码，不要同步内部或敏感资料。
+
+## 配图与打印
+
+图片保存在每节的 figures 中，和正文一起加密。支持内嵌 PNG 和由书架绘制的矢量图。点击图片放大，再点一次可查看细节，Esc 关闭。使用阅读页的打印按钮可以另存含图的网页 PDF。原排版讲义和图源保留在 Biomni。网页不从远程加载图片，不接受用户提供的 HTML 或 SVG 源码。请仅同步有权使用的资料。
 
 ## 采集与排序
 
