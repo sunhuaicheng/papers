@@ -5,6 +5,11 @@ from datetime import datetime, timezone
 from build import ROOT,render
 from private_shelf import lectures, REPO, recently_updated, reader_token
 
+diagram=dict(alt='Diagram preview',caption='No remote image <img src=x>',source='Fig. 1, p. 3',height=200,
+  marks=[['box',20,40,220,110,'#dcefee'],['text',32,105,24,'start','A & B < C','#145c61'],
+         ['line',250,95,580,95,4,'#145c61'],['dot',603,95,19,'#145c61']])
+raster=dict(alt='Raster preview',caption='Pixel check',source='Page 4',png='iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAHUlEQVR4nGOsUQhhIBcwka1zVPOo5lHNo5qpohkA2lgBGJe+0MsAAAAASUVORK5CYII=')
+
 class PrivateShelf(unittest.TestCase):
     def setUp(self):
         self.info=dict(full_name=REPO,private=True,visibility='private',fork=False)
@@ -59,6 +64,18 @@ class PrivateShelf(unittest.TestCase):
         self.entry.update(path='papers/test.json',mode='120000')
         with self.assertRaises(ValueError):
             lectures(self.get)
+
+    def test_figures(self):
+        section=self.record['sections'][0]
+        section['figures']=[diagram,raster]
+        self.assertEqual(lectures(self.get)[0]['sections'][0]['figures'],[diagram,raster])
+        for bad in [[],[dict(diagram,src='https://example.com')],[dict(raster,png=raster['png'][:-8])],
+                    [dict(diagram,marks=[['html',0,0,1,'#aaaaaa']]*2)],
+                    [dict(diagram,marks=[['text',10,30,16,'start','bad','url(x)']]*2)],
+                    [dict(diagram,height=10000)],[dict(raster,source='')]]:
+            section['figures']=bad
+            with self.assertRaises(ValueError):
+                lectures(self.get)
 
     def test_schedule(self):
         now=datetime(2026,12,23,9,17,tzinfo=timezone.utc)

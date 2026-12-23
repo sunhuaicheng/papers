@@ -1,6 +1,10 @@
 import os,json,secrets,subprocess,shutil,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+diagram=dict(alt='Diagram preview',caption='No remote image <img src=x>',source='Fig. 1, p. 3',height=200,
+  marks=[['box',20,40,220,110,'#dcefee'],['text',32,105,24,'start','A & B < C','#145c61'],
+         ['line',250,95,580,95,4,'#145c61'],['dot',603,95,19,'#145c61']])
+raster=dict(alt='Raster preview',caption='Pixel check',source='Page 4',png='iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAHUlEQVR4nGOsUQhhIBcwka1zVPOo5lHNo5qpohkA2lgBGJe+0MsAAAAASUVORK5CYII=')
 # Use local fixtures only. This job gets no deployment secret.
 def record(title, tags, year, origin, section='main'):
  return dict(title=title,url='https://example.org/'+title.split()[0],source='Fixture',
@@ -65,12 +69,22 @@ with sync_playwright() as pw:
  p.click('#close')
  p.click('#add')
  x=json.loads(Path('examples/esmfold.json').read_text());x['status']='local'
+ x['sections'][0]['figures']=[diagram,raster]
  p.set_input_files('#localFile',{'name':'demo.json','mimeType':'application/json','buffer':json.dumps(x).encode()})
  p.wait_for_selector('#reader h1')
+ def check_images():
+  p.wait_for_function("document.querySelectorAll('figure img').length===2 && [...document.querySelectorAll('figure img')].every(i=>i.complete&&i.naturalWidth>0)")
+  assert p.locator('#reader img').count()==2 and p.locator('figcaption img').count()==0
+  p.locator('figure button').first.click()
+  p.wait_for_selector('#zoom[open] img')
+  p.click('#zoomImg')
+  assert p.locator('#zoomImg.full').count()==1
+  p.click('#zoomClose')
+ check_images()
  raw=p.evaluate('JSON.stringify(localStorage)')
- assert 'Protein language model test' not in raw and 'ESMFold' not in raw and 'v2.' in raw
+ assert 'Diagram preview' not in raw and raster['png'] not in raw and 'Protein language model test' not in raw and 'ESMFold' not in raw and 'v2.' in raw
  p.click('#lock');p.wait_for_selector('#pass')
- enter(pwd);p.wait_for_selector('#reader h1')
+ enter(pwd);p.wait_for_selector('#reader h1');check_images()
  p.click('#discover')
  p.set_viewport_size({'width':375,'height':760})
  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -85,10 +99,13 @@ with sync_playwright() as pw:
  sys.path.insert(0,str(Path.cwd()))
  from build import render
  x.update(status='private',id='reading-fixture',title='Cross-device sample reading')
+ x['sections'][0].pop('figures')
  x['sections']=[dict(x['sections'][0],heading=f'Section {i}') for i in range(1,19)]
+ x['sections'][0]['figures']=[diagram]
+ x['sections'][-1]['figures']=[raster]
  data=render([x],False,'sunhuaicheng/papers','main',True).encode()
  subprocess.run(['node','seal.mjs','--stdin'],input=data,env=dict(os.environ,SHELF_PASSWORD=pwd),check=True)
- assert x['title'] not in Path('locked/index.html').read_text()
+ assert all(v not in Path('locked/index.html').read_text() for v in (x['title'],raster['png'],diagram['alt']))
  p=browser.new_page()
  p.set_default_timeout(15000)
  p.on('pageerror',lambda err:errors.append(str(err)))
@@ -98,8 +115,15 @@ with sync_playwright() as pw:
  p.wait_for_selector('#reader section')
  assert p.locator('#reader section').count()==18
  assert '私有同步' in p.inner_text('#reader')
+ p.set_viewport_size({'width':375,'height':760})
+ check_images()
+ assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ p.emulate_media(media='print')
+ assert p.locator('figure img:visible').count()==2 and not p.locator('.enlarge span:visible').count()
+ p.emulate_media(media='screen')
+ print('Encrypted inline PNG and vector figures verified for sync, local, zoom, mobile and print')
  p.click('#add')
- assert 'sunhuaicheng/papers-private' in p.input_value('#prompt')
+ assert 'sunhuaicheng/papers-private' in p.input_value('#prompt') and 'sections[].figures' in p.input_value('#prompt')
  assert '仅使用自定义连接器 GitHub Papers' in p.input_value('#prompt')
  assert '禁止改用内置 GitHub' in p.input_value('#prompt')
  p.select_option('#delivery','local')
