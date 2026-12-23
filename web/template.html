@@ -42,14 +42,34 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 #dialog{max-height:90vh;overflow:auto}
 #removeLocal{color:var(--accent)}
 #lock{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:5px}#lock:hover{color:var(--accent)}
-#find .intro{margin-bottom:18px}.findnote{color:var(--sub);font-size:13px;margin-bottom:22px}
-#find .tools{flex-wrap:wrap;margin-bottom:15px}#find .chip small{opacity:.8;font:12px Arial}
+#find .intro{margin-bottom:22px}
+#find .tools{flex-wrap:wrap;margin-bottom:15px}
 .paperrow{border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;padding:21px 0;align-items:center}
 .paperrow h2{font:600 20px/1.4 Georgia,serif;margin:7px 0;overflow-wrap:anywhere}
-.paperrow .actions{gap:10px}.paperrow button{border-radius:7px;font-size:13px;border:1px solid #dad6cc;padding:7px 12px}
+.paperrow .actions{gap:10px}.paperrow .actions button{border-radius:7px;font-size:13px;border:1px solid #dad6cc;padding:7px 12px}
 .paperrow .go{background:#f1e7dc;color:#943a21;border:1px solid #ebddcb}
-.paperrow button:hover{border-color:#b5492b}.paperrow button[aria-pressed=true]{color:#32644f;background:#e7efe7}
-.labels{font-size:12px;display:flex;gap:6px;flex-wrap:wrap}.labels span{background:#edebe4;color:#625f57;padding:2px 8px;border-radius:4px}.labels .bio{background:#e4eee9;color:#32644f}
+.paperrow .actions button:hover{border-color:#b5492b}.paperrow .actions button[aria-pressed=true]{color:#32644f;background:#e7efe7}
+ .sections,#applied,.labels{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.sections button{border-radius:7px;padding:6px 12px;font-size:14px;color:var(--sub)}
+.sections small{font:12px Arial;margin-left:4px;opacity:.84}
+.sections button[aria-pressed=true]{background:var(--ink);color:white}
+#topics{gap:6px;margin-top:19px}
+.topic{color:hsl(var(--tone) 45% 30%);background:hsl(var(--tone) 53% 93%);border-radius:6px;line-height:1.5;font-size:13px;padding:4px 10px;overflow-wrap:anywhere}
+.topic:hover{box-shadow:inset 0 0 0 1px currentColor;color:hsl(var(--tone) 55% 22%)}
+.topic[aria-pressed=true]{background:var(--ink);color:white}
+.labels .topic{padding:3px 8px;font-size:12px}
+#activeTags .topic:after{content:" ×";opacity:.78;margin-left:4px}
+.tagline{font-size:12px;color:var(--sub);margin:14px 0 20px}
+#expandTags{display:none}
+#applied{margin:0 0 20px;gap:10px}
+#clearFeed,#expandTags{color:var(--accent);font-size:13px}
+@media(max-width:680px){
+ #topics:not(.expanded) .topic:nth-child(n+11){display:none}
+ #expandTags{display:block}
+ #find .tools>.actions{justify-content:flex-start;gap:15px}
+ .sections{gap:4px}.sections button{padding:6px 9px;font-size:13px}
+ #find .intro{margin-bottom:17px}.topic{padding:5px 9px}
+}
 #more{margin:24px auto}#jump{margin:14px auto 0;display:block;color:var(--accent)}#find select{max-width:130px}
 @media(max-width:850px){.bar{height:auto;flex-wrap:wrap;gap:14px;padding-top:16px}.bar nav{order:3;width:100%;margin:0;height:36px}.paperrow{grid-template-columns:100%;gap:12px}.paperrow h2{font-size:18px}}
 @media(max-width:430px){.bar{gap:9px}.logo{font-size:19px;gap:5px}.stamp{width:26px}.bar .btn{font-size:13px;padding:7px}.bar nav{gap:24px}#lock svg{display:none}}
@@ -62,11 +82,16 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 <main class="wrap">
 <section id="find" hidden>
 <div class="row intro"><h1>文献发现<small id="nfound"></small></h1>
-<label class="search"><input type="search" placeholder="搜索标题、来源、标签" id="findq" aria-label="搜索候选文献"></label></div>
-<div class="findnote" id="freshness"></div>
-<div class="tools"><div class="tags" id="topics"></div><div class="actions">
+<label class="search"><input type="search" placeholder="搜索标题、来源、标签、年份" id="findq" aria-label="搜索候选文献"></label></div>
+<div class="tools">
+<div class="sections" role="group" aria-label="文献分区"><button id="tab-main">主库</button><button id="tab-refs">Refs</button><button id="tab-queue">待精读</button></div>
+<div class="actions">
+<select id="pubYear" aria-label="年份"><option value="">全部年份</option></select>
 <select id="feedFilter" aria-label="来源"><option value="">全部来源</option><option>Europe PMC</option><option>arXiv</option><option>LLM4Bio</option><option>OpenAI</option><option>DeepMind</option></select>
-<select id="rank" aria-label="文献排序"><option value="score">优先推荐</option><option value="date">最新发表</option></select></div></div>
+<select id="rank" aria-label="文献排序"><option value="date">最新发表</option><option value="score">优先推荐</option></select></div></div>
+<div class="tags" id="topics" role="group" aria-label="主题标签"></div>
+<div class="row tagline"><span id="freshness"></span><button id="expandTags" aria-expanded="false" aria-controls="topics">展开全部标签</button></div>
+<div id="applied"><div class="tags" id="activeTags" aria-label="已选标签"></div><button id="clearFeed">清空筛选</button></div>
 <div id="results"></div><button class="btn" id="more">查看更多</button>
 </section>
 <div id="home"><div class="row intro"><h1><span id="title">文献书架</span><small id="count"></small></h1>
@@ -165,29 +190,77 @@ function render(){
  }
 }
 const feed=config.discover,queueKey=key+':queue';
-let pending=[],topic='',limit=20;
-try{const parsed=JSON.parse(storage.getItem(queueKey)||'[]');if(Array.isArray(parsed))pending=parsed.filter(p=>p&&typeof p.title==='string'&&Array.isArray(p.tags)&&/^https:\/\//i.test(p.url))}catch{}
+let pending=[],collection='main',limit=20;
+const selectedTags=new Set();
+const known=new Map(feed.items.map(p=>[p.url,p]));
+const byName=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+const priority=t=>t==='LLM'?0:t==='Protein'?1:2;
+const sortTags=(a,b)=>priority(a)-priority(b)||byName.compare(a,b);
+const chineseTags={'抗体':'Antibody','蛋白质':'Protein'};
+try{
+ const parsed=JSON.parse(storage.getItem(queueKey)||'[]');
+ if(Array.isArray(parsed))pending=parsed.filter(p=>p&&typeof p.title==='string'&&Array.isArray(p.tags)&&/^https:\/\//i.test(p.url))
+   .map(p=>known.get(p.url)||{...p,tags:p.tags.map(t=>chineseTags[t]||t)})
+}catch{}
+const colors={LLM:280,Protein:230,Design:256,Antibody:167,PLM:199,Agent:325,Benchmark:153,VHH:172,Developability:22,Folding:301,Claude:15,Google:217,OpenAI:213};
+function tagHtml(tag){
+ let hue=Object.hasOwn(colors,tag)?colors[tag]:Array.from(tag).reduce((h,c)=>(h*37+c.codePointAt(0))%360,0);
+ return '<button type="button" class="topic" data-tag="'+esc(tag)+'" style="--tone:'+hue+'" aria-pressed="'+selectedTags.has(tag)+'">'+esc(tag)+'</button>'
+}
+function resetFeed(){
+ selectedTags.clear();$('findq').value='';$('feedFilter').value='';$('pubYear').value='';
+ limit=20;showFeed()
+}
+function toggleTag(t){
+ if(selectedTags.has(t))selectedTags.delete(t);else selectedTags.add(t);
+ limit=20;showFeed()
+}
+function onFilterClick(ev){
+ const b=ev.target.closest('[data-tag]');
+ if(b)toggleTag(b.dataset.tag)
+}
+$('topics').onclick=$('activeTags').onclick=onFilterClick;
+$('clearFeed').onclick=resetFeed;
+$('expandTags').onclick=()=>{
+ const open=$('expandTags').getAttribute('aria-expanded')!=='true';
+ $('expandTags').setAttribute('aria-expanded',String(open));$('topics').classList.toggle('expanded',open);
+ $('expandTags').textContent=open?'收起标签':'展开全部标签'
+};
 function showFeed(){
  const saved=new Set(pending.map(p=>p.url));
  const words=$('findq').value.toLowerCase().trim().split(/\s+/);
- const entries=topic==='待精读'?pending:feed.items;
- let results=entries.filter(p=>(!topic||topic==='待精读'||p.tags.includes(topic))&&
-    p.origin.startsWith($('feedFilter').value)&&words.every(w=>[p.title,p.source,p.origin,p.url,...p.tags].join(' ').toLowerCase().includes(w)));
- if($('rank').value==='date')results.sort((a,b)=>b.date.localeCompare(a.date));
- $('nfound').textContent=results.length+' 条';
- $('freshness').textContent=(feed.updated?'更新于 '+feed.updated+' · ':'')+'按标题和标签匹配，优先展示交叉研究。待精读仅保存在本机。'+(feed.failed.length?' 暂未更新：'+feed.failed.join('、'):'');
- $('topics').replaceChildren();
- for(const t of ['',...feed.topics,'待精读']){
-  const b=document.createElement('button');b.className='chip'+(topic===t?' on':'');
-  b.setAttribute('aria-pressed',String(topic===t));
-  b.innerHTML=esc(t||'全部')+' <small>'+(t==='待精读'?pending.length:feed.items.filter(p=>!t||p.tags.includes(t)).length)+'</small>';
-  b.onclick=()=>{topic=t;limit=20;showFeed()};$('topics').append(b)
+ const buckets={main:[],refs:[],queue:pending};
+ for(const item of feed.items)buckets[item.collection==='refs'?'refs':'main'].push(item);
+ const entries=buckets[collection];
+ for(const [name,label] of [['main','主库'],['refs','Refs'],['queue','待精读']]){
+  const b=$('tab-'+name);b.setAttribute('aria-pressed',String(name===collection));
+  b.innerHTML=label+' <small>'+buckets[name].length+'</small>';
+  b.onclick=()=>{if(collection!==name){collection=name;resetFeed()}}
  }
- $('results').innerHTML=results.slice(0,limit).map((p,i)=>'<div class="paperrow"><div><div class="meta"><b>'+esc(p.source)+'</b><i></i>'+esc(p.date)+(p.origin!==p.source?'<i></i>'+esc(p.origin):'')+'</div><h2><a rel="noopener noreferrer" target="_blank" href="'+esc(p.url)+'">'+esc(p.title)+' ↗</a></h2><div class="labels">'+p.tags.map(t=>'<span class="'+(['抗体','蛋白质','PLM'].includes(t)?'bio':'')+'">'+esc(t)+'</span>').join('')+'</div></div><div class="actions"><button data-queue="'+i+'" aria-pressed="'+saved.has(p.url)+'">'+(saved.has(p.url)?'✓ 已加入':'＋ 待精读')+'</button><button class="go" data-study="'+i+'">Biomni 精读</button></div></div>').join('')||
- '<div class="blank"><h2>'+(topic==='待精读'&&!pending.length?'还没有待精读文献':!feed.items.length?'本次未获取到候选文献':'没有匹配的文献')+'</h2><p>切换方向、来源或清除搜索词试试。</p></div>';
+ const source=$('feedFilter').value;
+ const scoped=entries.filter(p=>p.origin.startsWith(source));
+ const years=[...new Set(scoped.map(p=>p.date.slice(0,4)))].sort().reverse();
+ const year=years.includes($('pubYear').value)?$('pubYear').value:'';
+ $('pubYear').innerHTML='<option value="">全部年份</option>'+years.map(y=>'<option>'+esc(y)+'</option>').join('');
+ $('pubYear').value=year;
+ const labels=[...new Set(scoped.flatMap(p=>p.tags))].sort(sortTags);
+ for(const t of selectedTags)if(!labels.includes(t))selectedTags.delete(t);
+ const filters=[...selectedTags].sort(sortTags);
+ const results=scoped.filter(p=>(!year||p.date.startsWith(year))&&filters.every(t=>p.tags.includes(t))&&
+   words.every(w=>[p.title,p.source,p.origin,p.url,p.date,...p.tags,...p.tags.map(t=>t==='Antibody'?'抗体':t==='Protein'?'蛋白质':'')].join(' ').toLowerCase().includes(w)));
+ if($('rank').value!=='score')results.sort((a,b)=>b.date.localeCompare(a.date));
+ $('nfound').textContent=(results.length===entries.length?'':results.length+' / ')+entries.length+' 条';
+ $('freshness').textContent=(feed.updated?'更新于 '+feed.updated+' · ':'')+'多选标签取交集'+(feed.failed.length?' · 暂未更新 '+feed.failed.join('、'):'');
+ $('topics').innerHTML=labels.map(tagHtml).join('');
+ $('expandTags').hidden=labels.length<=10;
+ $('activeTags').innerHTML=filters.map(tagHtml).join('');
+ $('applied').hidden=!(filters.length||year||source||$('findq').value);
+ $('results').innerHTML=results.slice(0,limit).map((p,i)=>'<div class="paperrow"><div><div class="meta"><b>'+esc(p.source)+'</b><i></i>'+esc(p.date)+(p.origin!==p.source?'<i></i>'+esc(p.origin):'')+'</div><h2><a rel="noopener noreferrer" target="_blank" href="'+esc(p.url)+'">'+esc(p.title)+' ↗</a></h2><div class="labels">'+[...p.tags].sort(sortTags).map(tagHtml).join('')+'</div></div><div class="actions"><button data-queue="'+i+'" aria-pressed="'+saved.has(p.url)+'">'+(saved.has(p.url)?'✓ 已加入':'＋ 待精读')+'</button><button class="go" data-study="'+i+'">Biomni 精读</button></div></div>').join('')||
+ '<div class="blank"><h2>'+(collection==='queue'&&!pending.length?'还没有待精读文献':!entries.length?'本次未获取到候选文献':'没有匹配的文献')+'</h2><p>可切换分区、移除标签或清空筛选。</p></div>';
  $('more').hidden=results.length<=limit;
  $('results').onclick=async ev=>{
   const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.tag!==undefined){toggleTag(b.dataset.tag);$('find').scrollIntoView({block:'start'});return}
   if(b.dataset.study!==undefined){$('source').value=results[Number(b.dataset.study)].url;openDialog();return}
   if(b.dataset.queue===undefined)return;
   const p=results[Number(b.dataset.queue)];
@@ -196,7 +269,7 @@ function showFeed(){
  }
 }
 $('more').onclick=()=>{limit+=20;showFeed()};
-$('findq').oninput=$('rank').onchange=$('feedFilter').onchange=()=>{limit=20;showFeed()};
+$('findq').oninput=$('pubYear').onchange=$('rank').onchange=$('feedFilter').onchange=()=>{limit=20;showFeed()};
 $('discover').onclick=()=>{location.hash='#/discover'};
 $('lock').hidden=!window.lockShelf;
 $('lock').onclick=()=>window.lockShelf();

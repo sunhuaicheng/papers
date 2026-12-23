@@ -2,9 +2,16 @@ import os,json,secrets,subprocess,shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 # Use local fixtures only. This job gets no deployment secret.
-fixture = dict(items=[dict(title="Protein language model test",url="https://example.org/test",
-               source="Fixture",origin="Fixture",date="2026-01-01",tags=["PLM","蛋白质"])],
-               topics=["抗体","蛋白质","PLM","LLM","AI"],updated="2026-01-01",failed=[])
+def record(title, tags, year, origin, section='main'):
+ return dict(title=title,url='https://example.org/'+title.split()[0],source='Fixture',
+             origin=origin,date=str(year)+'-01-01',tags=tags,collection=section)
+
+fixture = dict(items=[
+ record('Protein language model test',['PLM','Protein'],2026,'LLM4Bio'),
+ record('Joint antibody test',['Antibody','LLM','Agent'],2025,'LLM4Bio'),
+ record('General agent test',['Agent','LLM'],2026,'arXiv · cs.CL'),
+ record('Reference test',['VHH','Antibody','Design'],2025,'LLM4Bio','refs')
+],updated="2026-01-01",failed=[])
 Path('discover.json').write_text(json.dumps(fixture))
 subprocess.run(['python3','build.py','--repo','sunhuaicheng/papers'], check=True)
 pwd=secrets.token_urlsafe(9)
@@ -28,8 +35,29 @@ with sync_playwright() as pw:
  assert not p.locator('#find').count()
  enter(pwd)
  p.wait_for_selector('.paperrow')
- p.get_by_role('button',name='PLM',exact=False).first.click()
- assert p.locator('.paperrow').count()>0
+ assert p.locator('.paperrow').count()==3
+ assert p.locator('#topics button').all_text_contents()[:2]==['LLM','Protein']
+ p.click('#topics [data-tag="LLM"]')
+ assert p.locator('.paperrow').count()==2
+ p.click('#topics [data-tag="Antibody"]')
+ assert p.locator('.paperrow h2').count()==1 and 'Joint' in p.inner_text('.paperrow h2')
+ p.click('#activeTags [data-tag="Antibody"]')
+ p.select_option('#pubYear','2026')
+ assert p.locator('.paperrow').count()==1 and 'General' in p.inner_text('.paperrow h2')
+ p.click('#clearFeed')
+ assert p.locator('.paperrow').count()==3
+ p.select_option('#feedFilter','LLM4Bio')
+ assert p.locator('.paperrow').count()==2
+ p.click('#tab-refs')
+ assert 'Reference' in p.inner_text('.paperrow h2')
+ p.click('.paperrow [data-tag="VHH"]')
+ assert p.locator('#activeTags [data-tag="VHH"]').count()==1
+ p.click('#tab-main')
+ p.fill('#findq','抗体')
+ assert 'Joint' in p.inner_text('.paperrow h2')
+ p.click('#clearFeed')
+ p.click('#topics [data-tag="PLM"]')
+ assert p.locator('.paperrow').count()==1
  p.click('[data-queue="0"]')
  p.wait_for_selector('[data-queue="0"][aria-pressed="true"]')
  p.click('[data-study="0"]')
@@ -46,7 +74,7 @@ with sync_playwright() as pw:
  p.click('#discover')
  p.set_viewport_size({'width':375,'height':760})
  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
- p.locator('#topics button').last.click()
+ p.click('#tab-queue')
  assert p.locator('.paperrow').count()==1
  seal(pwd+'A')
  p.reload();enter(pwd+'A')
@@ -54,4 +82,4 @@ with sync_playwright() as pw:
  p.reload();enter(pwd+'A');p.wait_for_selector('.paperrow')
  assert not errors,errors
  browser.close()
- print('Password, lock, query, encrypted local records, rotation, mobile layout verified')
+ print('Verified tag intersections, year, source, Refs, reset, encrypted queue, unlock, rotation and mobile layout')

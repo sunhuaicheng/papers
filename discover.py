@@ -14,6 +14,7 @@ ROOT = Path(__file__).parent
 TOPICS = json.loads((ROOT / 'topics.json').read_text(encoding='utf8'))
 CN = timezone(timedelta(hours=8))
 CATALOG = 'https://raw.githubusercontent.com/llm4bio/llm4bio.github.io/main/paper-collection/papers.json'
+CATALOG_TAGS = CATALOG.rsplit('/',1)[0] + '/tags.json'
 EPMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?'
 FEEDS = {
     'arXiv · cs.AI': 'https://rss.arxiv.org/rss/cs.AI',
@@ -63,11 +64,75 @@ def fetch(url):
         raise ValueError('feed too large')
     return data
 
-def catalog(raw):
+# Preserve LLM4Bio's curated labels exactly, including explicit empty overrides.
+# Other sources use the same English vocabulary but never infer a curator's name.
+TAG_NAMES = {'抗体':'Antibody','蛋白质':'Protein'}
+RULES = {
+    'Agent':'agent|agents|agentic|multiagent|multi agent|multi agents',
+    'AI4Science':'ai for science|ai4science|scientific discovery|scientific agents|ai scientists|ai scientist',
+    'AI4Discovery':'ai for discovery|ai4discovery',
+    'Benchmark':'benchmark|benchmarks|benchmarking|leaderboard',
+    'Reasoning':'reasoning|chain of thought|test time scaling',
+    'RAG':'rag|retrieval augmented generation',
+    'Multimodal':'multimodal|multi modal|vision language',
+    'RL':'reinforcement learning|rlhf|rlvr|reinforcement fine tuning',
+    'Hallucination':'hallucination|hallucinations|hallucinating',
+    'Self-Evolving':'self evolving|self evolution',
+    'Automation':'automation|automated laboratory|autonomous laboratory',
+    'Design':'design|designing|designed|designs',
+    'De novo':'de novo',
+    'Engineering':'engineering|engineered',
+    'Optimization':'optimization|optimisation|optimizing|optimising',
+    'Mutation':'mutation|mutations|mutagenesis|mutational|mutants',
+    'VHH':'vhh|vhhs|nanobody|nanobodies|single domain antibody|single domain antibodies',
+    'BsAb':'bsab|bispecific antibody|bispecific antibodies',
+    'Developability':'developability|self association|ac sins|aggregation propensity|polyreactivity|antibody viscosity|antibody solubility',
+    'Affinity':'binding affinity|affinity|affinities|affinity maturation',
+    'Binder':'binder|binders|bindcraft',
+    'Folding':'folding|refolding|alphafold|alphafold2|alphafold3|esmfold',
+    'Inverse Folding':'inverse folding',
+    'Structure':'structure|structures|structural prediction|structural biology',
+    'Dynamics':'dynamics|dynamic ensembles',
+    'Conformation':'conformation|conformations|conformational',
+    'AIVC':'virtual cell|virtual cells|aivc',
+    'Enzyme':'enzyme|enzymes|enzymatic',
+    'Peptide':'peptide|peptides|peptidic',
+    'Cyclic Peptide':'cyclic peptide|cyclic peptides',
+    'DNA':'dna', 'RNA':'rna|mrna|ncrna|sirna|mirna',
+    'GLM':'genome language model|genome language models|genomic language model|genomic language models',
+    'ProteinMPNN':'proteinmpnn','MSA':'msa|multiple sequence alignment',
+    'Cryo-EM':'cryo em|cryo electron microscopy',
+    'Ligand':'ligand|ligands', 'Pocket':'binding pocket|binding pockets',
+    'SPR':'surface plasmon resonance',
+    'IDP':'intrinsically disordered protein|intrinsically disordered proteins',
+    'Drug discovery':'drug discovery', 'Drug':'drug|drugs',
+    'Clinical':'clinical|patient|patients', 'Review':'review|meta analysis',
+    'Chemistry':'chemistry|chemical reactions', 'Biology':'biology|biological',
+    'Biomedical':'biomedical', 'Immunology':'immunology|immunological',
+    'Database':'database|databases', 'Bioinformatics':'bioinformatics',
+    'Claude':'claude','OpenAI':'openai|chatgpt','Google':'google deepmind|gemini|deepmind',
+    'QWen':'qwen', 'Phylo':'phylo bio', 'Nvidia':'nvidia',
+}
+LABELS={name:keywords(words.split('|')) for name,words in RULES.items()}
+
+def external_labels(title, source, interests):
+    labels = {TAG_NAMES.get(x,x) for x in interests}
+    subject = norm(title)
+    labels.update(k for k,rx in LABELS.items() if rx.search(subject))
+    if source in ('OpenAI','DeepMind'):
+        labels.add('OpenAI' if source=='OpenAI' else 'Google')
+    if re.match(r'^nature(?:\s|$)',source,re.I):
+        labels.add('Nature')
+    return sorted(labels)
+
+def catalog(raw, overrides=None):
+    overrides = overrides or {}
     for item in json.loads(raw):
         if isinstance(item, dict):
             yield (item.get('title'), item.get('url'), item.get('date'),
-                   item.get('source') or 'LLM4Bio', item.get('tags') or [])
+                   item.get('source') or 'LLM4Bio',
+                   overrides.get(item.get('id'), item.get('tags')) or [],
+                   'refs' if item.get('collection')=='refs' else 'main')
 
 def rss(raw, source):
     if b'<!ENTITY' in raw.upper():
@@ -112,49 +177,74 @@ def public_url(url):
 
 def select(groups, today):
     by_url, by_title, items = {}, {}, []
-    for origin, rows in groups.items():
-        for title, url, day, source, extra in rows:
+    # Curated tags and section win for cross-posted papers, regardless of fetch order.
+    for origin in sorted(groups,key=lambda name:name!="LLM4Bio"):
+        rows=groups[origin]
+        for title, url, day, source, extra, *section in rows:
+            curated = origin=='LLM4Bio'
             try:
                 published = date.fromisoformat(day)
             except (ValueError,TypeError):
                 continue
-            if not 0 <= (today-published).days <= 60 or not public_url(url):
+            if not public_url(url) or (not curated and not 0 <= (today-published).days <= 60):
                 continue
             title = clean(title)[:450]
             if not title or not isinstance(extra,list):
                 continue
-            tags,score = classify(title, [s[:50] for s in extra[:20] if isinstance(s,str)])
-            if not tags:
+            original=list(dict.fromkeys(x.strip()[:100] for x in extra[:50] if isinstance(x,str) and x.strip()))
+            interests,score = classify(title,original)
+            if not curated and not interests:
                 continue
+            source=clean(source)[:90]
+            tags=original if curated else external_labels(title,source,interests)
             k = re.sub(r'[\W_]', '', title.casefold())
             u = url.split('#')[0].split('?')[0].rstrip('/').casefold()
             if 'arxiv.org/abs/' in u:
                 u = re.sub(r'v\d+$','',u)
             old = by_url.get(u) or by_title.get(k)
             if old:
-                old['tags'] = list(dict.fromkeys(old['tags']+tags))
+                if old['origin']!='LLM4Bio':
+                    old['tags'] = list(dict.fromkeys(old['tags']+tags))
                 old['score'] = max(old['score'],score)
                 continue
-            row = dict(title=title,url=url,date=published.isoformat(),source=clean(source)[:90],
-                       origin=origin,tags=tags,score=score)
+            row = dict(title=title,url=url,date=published.isoformat(),source=source,origin=origin,
+                       collection='refs' if section==['refs'] else 'main',
+                       tags=tags,score=score,interests=interests)
             items.append(row)
             by_url[u] = by_title[k] = row
     # Keep separate budgets so a busy cs.AI day can't replace all the biology.
     items.sort(key=lambda x:(x['score'] - (today-date.fromisoformat(x['date'])).days/4, x['date']),reverse=True)
-    chosen={}
+    chosen={x['url']:x for x in items if x['origin']=='LLM4Bio'}
     for topic in TOPICS:
-        subset = [x for x in items if topic in x['tags']]
+        subset = [x for x in items if topic in x['interests'] and x['origin']!='LLM4Bio']
         for item in subset[:65] + sorted(subset,key=lambda x:x['date'],reverse=True)[:25]:
             chosen[item['url']]=item
-    return [x for x in items if x['url'] in chosen]
+    result=[x for x in items if x['url'] in chosen]
+    for x in result:
+        del x['interests']
+    return result
 
 def collect(today):
-    sources = {'LLM4Bio': (CATALOG, catalog)}
+    failed=[]
+    overrides={}
+    for attempt in range(2):
+        try:
+            labels=json.loads(fetch(CATALOG_TAGS))
+            if not isinstance(labels,dict):
+                raise ValueError('expected a mapping of IDs to labels')
+            overrides={k:v for k,v in labels.items() if isinstance(v,list)}
+            break
+        except Exception:
+            if attempt:
+                failed.append('LLM4Bio 标签')
+            else:
+                time.sleep(2)
+    sources = {'LLM4Bio': (CATALOG, lambda raw:catalog(raw,overrides))}
     for name,url in epmc_urls(today):
         sources[name] = (url, europe)
     for name,url in FEEDS.items():
         sources[name] = (url, lambda raw,n=name: rss(raw,n))
-    groups,failed = {},[]
+    groups = {}
     for name,(url,parse) in sources.items():
         for attempt in range(2):
             try:
@@ -168,11 +258,13 @@ def collect(today):
                     time.sleep(2)
         if name.startswith('arXiv'):
             time.sleep(3)
-    return dict(items=select(groups,today), updated=today.isoformat(),failed=failed,
-                topics=list(TOPICS),sources={k:len(v) for k,v in groups.items()})
+    return dict(items=select(groups,today),updated=today.isoformat(),failed=failed,
+                sources={k:len(v) for k,v in groups.items()})
 
 if __name__=='__main__':
     data=collect(datetime.now(CN).date())
     print('Source counts:',data['sources'])
-    print('Selected:',len(data['items']),{t:sum(t in r['tags'] for r in data['items']) for t in TOPICS})
+    curated=[p for p in data['items'] if p['origin']=='LLM4Bio']
+    print('Selected:',len(data['items']),'LLM4Bio main',sum(p['collection']=='main' for p in curated),
+          'Refs',sum(p['collection']=='refs' for p in curated),'curated tags',len({t for p in curated for t in p['tags']}))
     (ROOT/'discover.json').write_text(json.dumps(data,ensure_ascii=False),encoding='utf8')
