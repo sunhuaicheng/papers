@@ -181,7 +181,10 @@ with sync_playwright() as pw:
   p.set_input_files('#localFile',{'name':'demo.html','mimeType':'text/html','buffer':body})
  import_html(raw_html.replace(b'<section>',b'<section onclick="alert(0)">'))
  p.wait_for_selector('#importError:not(:empty)')
- import_html(raw_html.replace(b'example.org/sample',b'example.org/another'))
+ png_tag=('<img alt="A PNG" src="data:image/png;base64,'+raster['png']+'">').encode()
+ import_html(raw_html.replace(b'example.org/sample',b'example.org/another').replace(b'<svg ',png_tag+b'<svg '))
+ p.wait_for_selector('#removeLocal, #importError:not(:empty)')
+ assert not p.is_visible('#importError'),p.text_content('#importError')
  p.wait_for_selector('#removeLocal')
  assert p.evaluate('location.hash').startswith('#local_')
  check_html()
@@ -189,6 +192,7 @@ with sync_playwright() as pw:
  assert meta['title'] not in p.evaluate('JSON.stringify(localStorage)')
  enter(pwd)
  check_html()
+ assert p.frame_locator('#lectureFrame').locator('img').evaluate('async img=>{await img.decode();return img.naturalWidth}')==20
  assert not errors,errors
  print('Verified sandbox HTML, mobile, local import and relock')
  print('Verified private and local prompts, encrypted 18-section fixture on second device')

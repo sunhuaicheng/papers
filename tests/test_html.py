@@ -38,6 +38,15 @@ class HTMLReading(unittest.TestCase):
             ledger.write_text(json.dumps(ROWS))
             self.assertEqual(inspect(f,ledger,None),raw)
 
+    def test_conversion(self):
+        from convert_json import convert
+        f=dict(raster,source=ROWS[0]['source'])
+        rec=dict(META,sections=[dict(heading='ABC',body='Body & example',source='p.2',figures=[f])])
+        raw=convert(rec,ROWS)
+        self.assertIn(f['png'].encode(),raw)
+        self.assertIn('Body & example',read_html(raw)[1].words)
+        with self.assertRaises(ValueError):convert(rec,[])
+
     def test_raster(self):
         with TemporaryDirectory() as d:
             root=Path(d)
