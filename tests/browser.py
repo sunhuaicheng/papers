@@ -137,11 +137,16 @@ with sync_playwright() as pw:
  print('Encrypted inline PNG and vector figures verified for sync, local, zoom, mobile and print')
  p.click('#add')
  assert 'sunhuaicheng/papers-private' in p.input_value('#prompt') and 'sections[].figures' in p.input_value('#prompt')
- assert '仅使用自定义连接器 GitHub Papers' in p.input_value('#prompt')
+ prompt=p.input_value('#prompt')
+ assert prompt.startswith('本次只授权同步到私有书架 sunhuaicheng/papers-private')
+ assert '仅使用自定义连接器 GitHub Papers' in prompt and 'Paper Shelf v2.1' in prompt
+ assert 'repo="papers-private"' in prompt and 'repo="papers"' not in prompt
+ assert 'create_or_update_file' in prompt and '新建不传 sha' in prompt
+ assert 'private=true' in prompt and 'visibility=private' in prompt
  assert '禁止改用内置 GitHub' in p.input_value('#prompt')
  p.select_option('#delivery','local')
  assert '禁止调用 GitHub' in p.input_value('#prompt')
- assert 'GitHub Papers' not in p.input_value('#prompt')
+ assert all(k not in p.input_value('#prompt') for k in ('GitHub Papers','papers-private','create_or_update_file'))
  assert not errors,errors
  print('Verified private and local prompts, encrypted 18-section fixture on second device')
  browser.close()
