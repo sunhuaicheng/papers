@@ -6,7 +6,18 @@
 
 打开网站并解锁。文献发现分为主库、Refs 和待精读。点击多个英文标签只显示同时命中的文献，例如 LLM 和 Antibody。点击条目上的标签也能筛选。支持按年份、来源、关键词组合查询，默认按发表日期排列。移动端可展开全部标签。点击原文标题查看来源，点击「待精读」加入本机列表。点击「Biomni 精读」会填入来源链接，复制指令后粘贴到 Biomni Web。必要时自己附上有权使用的全文。下载生成的讲义 JSON，回到「添加文献」导入。日常采集无需大模型密钥，也不会自动发起精读。
 
-使用 Biomni 时，在 Skills 中分别添加 [私有仓库中的两份配图技能](https://github.com/sunhuaicheng/papers-private/tree/main/skills)，在论文项目中附加两项技能。仅本机模式无需 GitHub 写入权限。私有同步模式需要另行授权。Biomni 仍会在云端处理论文并使用账户额度。
+## 在 Biomni 中安装配图精读技能
+
+| 技能 | 作用 | 下载完整文件夹 |
+| --- | --- | --- |
+| [literature-to-lecture](skills/literature-to-lecture) | 精读论文，制作配图 PDF 和图表清单 | [literature-to-lecture.zip](https://github.com/sunhuaicheng/papers/raw/refs/heads/main/downloads/literature-to-lecture.zip) |
+| [publish-lecture](skills/publish-lecture) | 将配图内嵌到书架 JSON，核查后按授权同步到私有库 | [publish-lecture.zip](https://github.com/sunhuaicheng/papers/raw/refs/heads/main/downloads/publish-lecture.zip) |
+
+1. 分别解压两个 ZIP。在 Biomni 的 **Skills → New skill → Upload skill** 中，依次选择直接包含 `SKILL.md` 的文件夹，保留里面的脚本与参考资料。
+2. 在 **Project settings → Auto attached skills** 里移除同名旧版的关联，选择两份标有 **Paper Shelf v2.1** 的技能，然后新建任务。旧任务会继续使用之前挂载的版本。[Biomni 安装说明](https://docs.biomni.phylo.bio/features/skills-and-capabilities)
+3. 只精读时无需 GitHub 写入权限。需要同步时，按下文配置 GitHub Papers，在新任务中说明“精读这篇论文，核对 PDF 和网页配图后同步到私有书架”。提交前确认目标为 `sunhuaicheng/papers-private` 的 `main` 分支。公开库 `papers` 只提供技能和网站代码，不接收个人讲义。
+
+Biomni 会在云端处理论文并使用账户额度。精读技能基于 [Hronrad/literature-to-lecture](https://github.com/Hronrad/literature-to-lecture/tree/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f)。
 
 <a id="private-sync"></a>
 ## 私有讲义同步
@@ -17,7 +28,7 @@
    - Name 填 `GitHub Papers`，Server URL 填 `https://api.githubcopilot.com/mcp/`，Authentication 选 Personal access token。
    - 用 sunhuaicheng 创建[独立写入令牌](https://github.com/settings/personal-access-tokens/new?name=Biomni-Papers&target_name=sunhuaicheng&contents=write&expires_in=90)，Only select repositories 仅选 papers-private，Contents 选 Read and write。保存并启用连接器，点 Connect，只在授权窗口粘贴令牌。不要把令牌发到聊天中或替换 SHELF_READ_TOKEN。
    - 在 Tools 中确认可用 search_repositories、get_file_contents 和 create_or_update_file。令牌权限覆盖整个所选仓库，目录限制由发布指令约定。首次使用先让 Biomni 仅用 GitHub Papers 读取 main 分支的 papers/README.md，不显示正文，不写入。读取成功只能确认读权限。连接不可用时可[手动上传 JSON](https://github.com/sunhuaicheng/papers-private/upload/main/papers)。
-4. 在 Biomni 更新 [两份技能](https://github.com/sunhuaicheng/papers-private/tree/main/skills) 后使用新任务。移除项目自动附加列表中的旧副本。使用配图版时，要求逐张比对 PDF 和网页配图，缺图时保留草稿。旧纯文字讲义仍可阅读。使用小写英文、数字和连字符命名，文件不能大于 2 MB。导入接受 ready、private 或 local。未核查的草稿不要放入这个目录。
+4. 在 Biomni 更新 [两份技能](skills) 后使用新任务。移除项目自动附加列表中的旧副本。使用配图版时，要求逐张比对 PDF 和网页配图，缺图时保留草稿。旧纯文字讲义仍可阅读。使用小写英文、数字和连字符命名，文件不能大于 2 MB。导入接受 ready、private 或 local。未核查的草稿不要放入这个目录。
 5. 在[工作流](https://github.com/sunhuaicheng/papers/actions/workflows/pages.yml) 点 Run workflow，选择 main。成功后重新打开书架，页脚会显示“私有书架已连接”，添加文献时默认生成私有同步指令，也可切回仅本机。原有本机讲义不会自动上传。
 6. 北京时间每日 08:17 计划更新公开目录。每 5 分钟计划比对私有讲义与已部署版本，GitHub 排队可能延迟。密钥过期或权限失效后请更新并重新运行。若尚未设置读取令牌，书架只显示本机导入和文献发现。删除令牌后再次构建也会回到此模式。
 
