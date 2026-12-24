@@ -1,4 +1,4 @@
-"""Read only lecture JSON from a fixed private GitHub repo. Never log metadata."""
+"""Read HTML and legacy JSON from a fixed private GitHub repo. Never log metadata."""
 import base64
 import hmac
 import secrets
@@ -10,6 +10,9 @@ import stat
 from datetime import datetime, timezone, timedelta
 from urllib.error import HTTPError
 from urllib.request import build_opener, HTTPRedirectHandler, Request
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/publish-lecture/scripts'))
+from html_lecture import read_html
 from build import ROOT, SLUG, check, validate, render
 
 REPO = 'sunhuaicheng/papers-private'
@@ -71,7 +74,7 @@ def snapshot(get):
     total=0
     for entry in tree['tree']:
         path = entry['path']
-        if not path.startswith('papers/') or not path.endswith('.json'):
+        if not path.startswith('papers/') or not path.endswith(('.json','.html')):
             continue
         slug = path[len('papers/'):-5]
         check(SLUG.fullmatch(slug) and len(slug)<=100 and entry['mode']=='100644'
@@ -113,6 +116,7 @@ def lectures(get, entries=None):
         entries=snapshot(get)
     records = []
     seen = set()
+    ids = set()
     for entry in entries:
         slug=entry['path'][len('papers/'):-5]
         size=entry['size']
@@ -121,9 +125,16 @@ def lectures(get, entries=None):
         check(blob['encoding']=='base64' and blob['sha']==entry['sha'], 'wrong blob')
         raw = base64.b64decode(''.join(blob['content'].split()),validate=True)
         check(len(raw)==size, 'wrong length')
-        record = json.loads(raw.decode('utf-8-sig'))
-        check(record['status'] in ('ready','local','private'), 'draft')
-        validate({**record,'status':'ready'})
+        check(slug not in ids,'duplicate lecture ID')
+        ids.add(slug)
+        if entry['path'].endswith('.html'):
+            meta, parsed = read_html(raw)
+            record = dict(meta, html=raw.decode('utf8'), sections=[], search=' '.join(parsed.words),
+                          figureCount=len(parsed.figures), sectionCount=parsed.sections)
+        else:
+            record = json.loads(raw.decode('utf-8-sig'))
+            check(record['status'] in ('ready','local','private'), 'draft')
+            validate({**record,'status':'ready'})
         canonical = record['url'].rstrip('/').casefold()
         check(canonical not in seen,'duplicate URL')
         seen.add(canonical)
@@ -146,7 +157,7 @@ def main():
     check(sys.argv[1:]==['--render'], 'invalid command')
     # stdout is a pipe to seal.mjs. Never send unencrypted records to an Actions log.
     check(stat.S_ISFIFO(os.fstat(1).st_mode),'pipe required')
-    check(not any((ROOT/'papers').glob('*.json')), 'public JSON forbidden')
+    check(not any(p.suffix in ('.json','.html') for p in (ROOT/'papers').iterdir()), 'public lecture forbidden')
     rows=[]
     marker=b''
     if token:

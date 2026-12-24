@@ -12,6 +12,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from html_lecture import read_html, check_map
 from checks import SLUG, check, validate
 
 REPO = 'sunhuaicheng/papers-private'
@@ -41,11 +42,17 @@ def parse(raw):
 
 
 def inspect(file, ledger, expected):
-    check(file.suffix == '.json' and SLUG.fullmatch(file.stem) and len(file.stem) <= 100, 'invalid filename')
+    check(file.suffix in ('.json','.html') and SLUG.fullmatch(file.stem) and len(file.stem) <= 100, 'invalid filename')
     check(not file.is_symlink() and file.is_file() and 0 < file.stat().st_size <= MAX, 'bad input size or type')
     raw = file.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     check(0 < len(raw) <= MAX and (expected is None or digest == expected.lower()), 'size or SHA256 mismatch')
+    if file.suffix=='.html':
+        meta, doc = read_html(raw)
+        check(ledger.is_file() and not ledger.is_symlink() and ledger.stat().st_size <= 300_000, 'missing/invalid verified-map.json')
+        check_map(doc.figures, parse(ledger.read_bytes()))
+        print('Bytes:', len(raw), 'Sections:', doc.sections, 'Figures:', len(doc.figures), 'SHA256:', digest)
+        return raw
     record = parse(raw)
     validate(record)
     figures = [(i, j, f) for i, s in enumerate(record['sections'], 1)
@@ -101,7 +108,7 @@ def read_blob(sha):
 
 def sync(file, raw, submit):
     dest = 'papers/' + file.name
-    url, title = identity(parse(raw))
+    url, title = identity(read_html(raw)[0] if file.suffix=='.html' else parse(raw))
     private()
     tree = api('/git/trees/main?recursive=1')
     check(tree['truncated'] is False and SHA.fullmatch(tree['sha']), 'incomplete Git tree')
@@ -109,7 +116,7 @@ def sync(file, raw, submit):
     total = len(raw)
     for item in tree['tree']:
         name = item['path']
-        if not (name.startswith('papers/') and name.endswith('.json')):
+        if not (name.startswith('papers/') and name.endswith(('.json', '.html'))):
             continue
         check(item['mode'] == '100644' and item['type'] == 'blob' and 0 < item['size'] <= MAX, 'invalid remote file')
         existing = read_blob(item['sha'])
@@ -117,8 +124,9 @@ def sync(file, raw, submit):
             check(existing == raw, 'filename conflict; no overwrite')
             print('Already present, identical bytes. No write.')
             return
+        check(Path(name).stem != file.stem, 'same lecture ID in another format')
         total += len(existing)
-        old_url, old_title = identity(parse(existing))
+        old_url, old_title = identity(read_html(existing)[0] if name.endswith('.html') else parse(existing))
         check(url != old_url and (not title or title != old_title), 'possible duplicate URL, paper version or title')
     check(total <= 24_000_000, 'shelf size exceeded')
     if not submit:

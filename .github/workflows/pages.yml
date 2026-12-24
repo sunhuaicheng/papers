@@ -2,7 +2,7 @@ name: Build reading shelf
 on:
   push:
     branches: [main]
-    paths: ['papers/**', 'web/**', 'tests/**', 'topics.json', 'discover.py', 'private_shelf.py', 'seal.mjs', 'build.py', '.github/workflows/pages.yml']
+    paths: ['papers/**', 'web/**', 'tests/**', 'skills/publish-lecture/scripts/**', 'topics.json', 'discover.py', 'private_shelf.py', 'seal.mjs', 'build.py', '.github/workflows/pages.yml']
   workflow_dispatch:
     inputs:
       sync_only:

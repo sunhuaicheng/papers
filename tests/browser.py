@@ -25,7 +25,7 @@ seal(pwd)
 page=Path('locked/index.html').read_text()
 assert not any(k in page for k in ['Protein language model test','Biomni 精读',pwd])
 with sync_playwright() as pw:
- browser=pw.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
+ browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--no-sandbox'])
  p=browser.new_page(viewport={'width':1300,'height':850})
  errors=[]
  p.on('pageerror',lambda err:errors.append(str(err)))
@@ -112,9 +112,14 @@ with sync_playwright() as pw:
  x['sections'][-1]['figures']=[raster]
  from private_shelf import stamp,is_current
  marker=stamp('test-only',[])
- data=marker+render([x],False,'sunhuaicheng/papers','main',True).replace('<!--SHELF_SYNC_TIME-->','2026-01-01 10:01').encode()
+ from test_html import fixture
+ from html_lecture import read_html
+ raw_html=fixture()
+ meta,parsed=read_html(raw_html)
+ html_row=dict(meta,html=raw_html.decode(),id='html-sample',status='private',sections=[],search=' '.join(parsed.words),sectionCount=1,figureCount=1)
+ data=marker+render([x,html_row],False,'sunhuaicheng/papers','main',True).replace('<!--SHELF_SYNC_TIME-->','2026-01-01 10:01').encode()
  subprocess.run(['node','seal.mjs','--stdin'],input=data,env=dict(os.environ,SHELF_PASSWORD=pwd),check=True)
- assert all(v not in Path('locked/index.html').read_text() for v in (x['title'],raster['png'],diagram['alt']))
+ assert all(v not in Path('locked/index.html').read_text() for v in (meta['title'],x['title'],raster['png'],diagram['alt']))
  assert is_current('test-only',[],Path('locked/index.html').read_bytes()[:1024])
  p=browser.new_page()
  p.set_default_timeout(15000)
@@ -124,6 +129,23 @@ with sync_playwright() as pw:
  p.get_by_text(x['title'],exact=True).wait_for()
  p.wait_for_selector('#syncBar')
  assert '2026-01-01 10:01' in p.inner_text('#syncBar')
+ p.fill('#query','标准误')
+ p.wait_for_selector('a[href="#html-sample"]')
+ assert p.locator('.card').count()==1
+ p.click('a[href="#html-sample"]')
+ def check_html():
+  f=p.frame_locator('#lectureFrame')
+  f.locator('h1').wait_for()
+  assert f.locator('h1').inner_text()==meta['title']
+  assert p.locator('#lectureFrame').get_attribute('sandbox')==''
+  assert p.evaluate('document.querySelector("#lectureFrame").contentDocument===null')
+  f.locator('summary').click()
+  assert f.locator('details[open] p').is_visible()
+  assert f.locator('svg rect').count()==2 and f.locator('math').count()==1
+  assert f.locator('body').evaluate('el=>el.scrollWidth<=el.ownerDocument.documentElement.clientWidth+1')
+ check_html()
+ p.click('.back')
+ p.fill('#query','')
  p.get_by_text(x['title'],exact=True).click()
  p.wait_for_selector('#reader section')
  assert p.locator('#reader section').count()==18
@@ -136,11 +158,11 @@ with sync_playwright() as pw:
  p.emulate_media(media='screen')
  print('Encrypted inline PNG and vector figures verified for sync, local, zoom, mobile and print')
  p.click('#add')
- assert 'sunhuaicheng/papers-private' in p.input_value('#prompt') and 'sections[].figures' in p.input_value('#prompt')
+ assert 'sunhuaicheng/papers-private' in p.input_value('#prompt') and 'papers/<slug>.html' in p.input_value('#prompt')
  prompt=p.input_value('#prompt')
  assert prompt.startswith('本次只授权同步到私有书架 sunhuaicheng/papers-private')
- assert '仅使用自定义连接器 GitHub Papers' in prompt and 'Paper Shelf v2.2' in prompt
- assert 'verified-map.json' in prompt and '完整 Git 树' in prompt and 'literature-to-lecture v2.1' in prompt
+ assert '仅使用自定义连接器 GitHub Papers' in prompt and 'Paper Shelf v3.0' in prompt
+ assert 'verified-map.json' in prompt and 'index.json' in prompt and 'literature-to-lecture v3.0' in prompt
  assert 'repo="papers-private"' in prompt and 'repo="papers"' not in prompt
  assert 'create_or_update_file' in prompt and '新建不传 sha' in prompt
  assert 'private=true' in prompt and 'visibility=private' in prompt
@@ -149,6 +171,24 @@ with sync_playwright() as pw:
  assert '禁止调用 GitHub' in p.input_value('#prompt')
  assert all(k not in p.input_value('#prompt') for k in ('GitHub Papers','papers-private','create_or_update_file'))
  assert not errors,errors
+ p.click('#close')
+ p.click('.back')
+ p.click('a[href="#html-sample"]')
+ check_html()
+ p.click('#add')
+ def import_html(body):
+  p.set_input_files('#localFile',{'name':'demo.html','mimeType':'text/html','buffer':body})
+ import_html(raw_html.replace(b'<section>',b'<section onclick="alert(0)">'))
+ p.wait_for_selector('#importError:not(:empty)')
+ import_html(raw_html.replace(b'example.org/sample',b'example.org/another'))
+ p.wait_for_function('location.hash.startsWith("#local_")')
+ check_html()
+ p.click('#lock');p.wait_for_selector('#pass')
+ assert meta['title'] not in p.evaluate('JSON.stringify(localStorage)')
+ enter(pwd)
+ check_html()
+ assert not errors,errors
+ print('Verified sandbox HTML, mobile, local import and relock')
  print('Verified private and local prompts, encrypted 18-section fixture on second device')
  browser.close()
  print('Verified tag intersections, year, source, Refs, reset, encrypted queue, unlock, rotation and mobile layout')
