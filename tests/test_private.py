@@ -1,9 +1,9 @@
 import base64
 import json
 import unittest
-from datetime import datetime, timezone
+from unittest.mock import patch
 from build import ROOT,render
-from private_shelf import lectures, REPO, recently_updated, reader_token
+from private_shelf import lectures, REPO, is_current, reader_token, stamp, snapshot, live_prefix
 
 diagram=dict(alt='Diagram preview',caption='No remote image <img src=x>',source='Fig. 1, p. 3',height=200,
   marks=[['box',20,40,220,110,'#dcefee'],['text',32,105,24,'start','A & B < C','#145c61'],
@@ -77,10 +77,45 @@ class PrivateShelf(unittest.TestCase):
             with self.assertRaises(ValueError):
                 lectures(self.get)
 
-    def test_schedule(self):
-        now=datetime(2026,12,23,9,17,tzinfo=timezone.utc)
-        self.assertTrue(recently_updated({'pushed_at':'2026-12-23T08:17:00Z'},now))
-        self.assertFalse(recently_updated({'pushed_at':'2026-12-23T03:01:00Z'},now))
+    def test_only_deployed_json_controls_sync(self):
+        token='test-only'
+        self.info['pushed_at']='2020-01-01T00:00:00Z'
+        first=snapshot(self.get)
+        self.assertEqual(len(first),1)
+        self.assertNotIn('/git/blobs/'+'a'*40,self.calls)
+        deployed=stamp(token, first)
+        self.assertNotIn(first[0]['path'].encode(),deployed)
+        self.assertNotIn(first[0]['sha'].encode(),deployed)
+        self.assertNotIn(token.encode(),deployed)
+        self.assertNotEqual(deployed,stamp(token,first))
+        self.info['pushed_at']='2099-01-01T00:00:00Z'
+        self.assertTrue(is_current(token,snapshot(self.get),b'<html><head>'+deployed))
+        for entries in ([],[dict(first[0],sha='b'*40)], [dict(first[0],path='papers/new.json')],
+                        first+[dict(first[0],path='papers/extra.json')]):
+            self.assertFalse(is_current(token,entries,deployed))
+            self.assertTrue(is_current(token,entries,stamp(token,entries)))
+        self.assertFalse(is_current('rotated',first,deployed))
+        self.assertFalse(is_current(token,first,b'old deployment without marker'))
+
+    def test_failure_does_not_acknowledge_a_change(self):
+        old=snapshot(self.get)
+        live=stamp('reader',old)
+        changed=[dict(old[0],sha='c'*40)]
+        for _ in range(3):
+            self.assertFalse(is_current('reader',changed,live))
+        self.assertTrue(is_current('reader',changed,stamp('reader',changed)))
+        with self.assertRaises(ValueError):
+            snapshot(lambda p:self.info if not p else dict(tree=[],truncated=True))
+
+    @patch('private_shelf.build_opener')
+    def test_anonymous_probe(self,opener):
+        stream=opener.return_value.open.return_value.__enter__.return_value
+        stream.read.return_value=b'prefix'
+        self.assertEqual(live_prefix(),b'prefix')
+        request=opener.return_value.open.call_args.args[0]
+        self.assertTrue(request.full_url.startswith('https://sunhuaicheng.github.io/papers/?check='))
+        self.assertNotIn('Authorization',request.headers)
+        stream.read.assert_called_once_with(1024)
 
     def test_reader_input(self):
         self.assertEqual(reader_token('  '),'')

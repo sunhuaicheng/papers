@@ -19,9 +19,15 @@
    - 在 Tools 中确认可用 search_repositories、get_file_contents 和 create_or_update_file。令牌权限覆盖整个所选仓库，目录限制由发布指令约定。首次使用先让 Biomni 仅用 GitHub Papers 读取 main 分支的 papers/README.md，不显示正文，不写入。读取成功只能确认读权限。连接不可用时可[手动上传 JSON](https://github.com/sunhuaicheng/papers-private/upload/main/papers)。
 4. 在 Biomni 更新 [两份技能](https://github.com/sunhuaicheng/papers-private/tree/main/skills) 后使用新任务。移除项目自动附加列表中的旧副本。使用配图版时，要求逐张比对 PDF 和网页配图，缺图时保留草稿。旧纯文字讲义仍可阅读。使用小写英文、数字和连字符命名，文件不能大于 2 MB。导入接受 ready、private 或 local。未核查的草稿不要放入这个目录。
 5. 在[工作流](https://github.com/sunhuaicheng/papers/actions/workflows/pages.yml) 点 Run workflow，选择 main。成功后重新打开书架，页脚会显示“私有书架已连接”，添加文献时默认生成私有同步指令，也可切回仅本机。原有本机讲义不会自动上传。
-6. 北京时间每日 08:17 完整刷新，其他小时的第 17 分钟检查最近 90 分钟内的推送。GitHub 定时任务可能延迟。密钥过期或权限失效后请更新并重新运行。若尚未设置读取令牌，书架只显示本机导入和文献发现。删除令牌后再次构建也会回到此模式。
+6. 北京时间每日 08:17 计划更新公开目录。每 5 分钟计划比对私有讲义与已部署版本，GitHub 排队可能延迟。密钥过期或权限失效后请更新并重新运行。若尚未设置读取令牌，书架只显示本机导入和文献发现。删除令牌后再次构建也会回到此模式。
 
 书架只读取私有仓库 main 分支 papers/ 下普通 JSON 文件，不执行该仓库的代码。讲义 JSON 总大小上限 24 MB。仓库公开、格式错误或授权失效会中止同步并保留上一个部署。公开站点发布的是加密后的 HTML，知道密码的人可以解密全部同步讲义。请使用独立强密码，不要同步内部或敏感资料。
+
+## 同步时间与立即刷新
+
+打开精读书架看上次同步时间，点击“刷新网页”可跳过缓存重新加载，需再次解锁。该按钮只加载已经部署的版本。需要马上发起构建时，在 [Actions](https://github.com/sunhuaicheng/papers/actions/workflows/pages.yml) 选择 Run workflow，使用 main。勾选 sync_only 时内容相同会跳过，默认强制重建。部署成功后重新打开网页。
+
+定时检查只比较 papers/ 下 JSON 的路径与文件版本，新增、修改、改名和删除均可触发同步。线上加密文件开头保留随机化校验标记，不含私有路径或提交号。只有成功上线才会改变标记，漏跑或发布失败会在之后的检查中重试。技能变动不触发同步。仅缓存当前采集周期的公开 discover.json，缓存缺失时重新采集。私有仓库可选配置提交后立即通知，未配置时定时检查仍可用。
 
 ## 配图与打印
 

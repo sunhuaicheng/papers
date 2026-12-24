@@ -1,5 +1,7 @@
 """Read only lecture JSON from a fixed private GitHub repo. Never log metadata."""
 import base64
+import hmac
+import secrets
 import json
 import os
 import re
@@ -58,20 +60,15 @@ def verify(get):
           'invalid private source')
     return info
 
-def recently_updated(info, now):
-    pushed = info.get('pushed_at')
-    if not pushed:
-        return False
-    # Overlap the previous check to tolerate normal scheduler delays.
-    return datetime.fromisoformat(pushed.replace('Z','+00:00')) >= now-timedelta(minutes=90)
+SITE = 'https://sunhuaicheng.github.io/papers/'
+STAMP = re.compile(rb'<!--shelf-v1:([a-f0-9]{32}):([a-f0-9]{64})-->')
 
-def lectures(get):
+def snapshot(get):
     verify(get)
     tree = get('/git/trees/main?recursive=1')
     check(tree.get('truncated') is False, 'truncated tree')
-    records = []
-    seen = set()
-    total = 0
+    entries=[]
+    total=0
     for entry in tree['tree']:
         path = entry['path']
         if not path.startswith('papers/') or not path.endswith('.json'):
@@ -83,6 +80,42 @@ def lectures(get):
         size = entry['size']
         total += size
         check(0 < size <= MAX_BYTES and total <= MAX_TOTAL, 'size limit')
+        entries.append(entry)
+    return sorted(entries,key=lambda e:e['path'])
+
+def version(token,entries,nonce):
+    # Public output never contains private paths, blob IDs, counts or stable identifiers.
+    data=json.dumps([(e['path'],e['sha']) for e in entries],separators=(',',':')).encode()
+    return hmac.digest(token.encode('ascii'),b'paper-shelf/v1:'+nonce+b':'+data,'sha256').hex().encode()
+
+def stamp(token,entries):
+    nonce=secrets.token_hex(16).encode()
+    return b'<!--shelf-v1:'+nonce+b':'+version(token,entries,nonce)+b'-->'
+
+def is_current(token,entries,prefix):
+    match=STAMP.search(prefix)
+    return bool(match and hmac.compare_digest(match[2],version(token,entries,match[1])))
+
+def live_prefix():
+    # Anonymous GET to Pages, deliberately separate from the authenticated repository client.
+    url=SITE+'?check='+secrets.token_hex(8)
+    request=Request(url,headers={'Cache-Control':'no-cache','User-Agent':'Paper-Shelf-Probe'})
+    try:
+        with build_opener(NoRedirect()).open(request,timeout=12) as response:
+            return response.read(1024)
+    except HTTPError as exc:
+        if exc.code==404:
+            return b''
+        raise
+
+def lectures(get, entries=None):
+    if entries is None:
+        entries=snapshot(get)
+    records = []
+    seen = set()
+    for entry in entries:
+        slug=entry['path'][len('papers/'):-5]
+        size=entry['size']
         # Pin reads to the tree: never execute or check out private repo files.
         blob = get('/git/blobs/' + entry['sha'])
         check(blob['encoding']=='base64' and blob['sha']==entry['sha'], 'wrong blob')
@@ -101,8 +134,12 @@ def lectures(get):
 def main():
     token = reader_token(os.getenv('SHELF_READ_TOKEN',''))
     if sys.argv[1:] in (['--check'],['--preflight']):
-        info = verify(client(token)) if token else None
-        enabled = sys.argv[1]=='--preflight' or (info and recently_updated(info, datetime.now(timezone.utc)))
+        enabled = sys.argv[1]=='--preflight'
+        if token:
+            entries=snapshot(client(token))
+            if not enabled:
+                enabled=not is_current(token,entries,live_prefix())
+                print('Deployment differs or is missing.' if enabled else 'Deployed lecture snapshot is current.')
         with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as stream:
             print('build=' + ('true' if enabled else 'false'),file=stream)
         return
@@ -110,9 +147,18 @@ def main():
     # stdout is a pipe to seal.mjs. Never send unencrypted records to an Actions log.
     check(stat.S_ISFIFO(os.fstat(1).st_mode),'pipe required')
     check(not any((ROOT/'papers').glob('*.json')), 'public JSON forbidden')
-    rows = lectures(client(token)) if token else []
+    rows=[]
+    marker=b''
+    if token:
+        get=client(token)
+        entries=snapshot(get)
+        rows=lectures(get,entries)
+        marker=stamp(token,entries)
     page = render(rows, False, 'sunhuaicheng/papers', 'main', bool(token))
-    sys.stdout.buffer.write(page.encode('utf8'))
+    if token:
+        when=datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')
+        page=page.replace('<!--SHELF_SYNC_TIME-->',when,1)
+    sys.stdout.buffer.write(marker+page.encode('utf8'))
     print('Private source verified and loaded.' if token else 'Local import only. No private reader configured.',file=sys.stderr)
 
 if __name__=='__main__':

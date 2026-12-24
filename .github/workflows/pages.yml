@@ -4,9 +4,14 @@ on:
     branches: [main]
     paths: ['papers/**', 'web/**', 'tests/**', 'topics.json', 'discover.py', 'private_shelf.py', 'seal.mjs', 'build.py', '.github/workflows/pages.yml']
   workflow_dispatch:
+    inputs:
+      sync_only:
+        description: 'Only deploy when private lectures have changed'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 0 * * *'
-    - cron: '17 1-23 * * *'
+    - cron: '3-58/5 * * * *'
 permissions:
   contents: read
 concurrency:
@@ -28,8 +33,9 @@ jobs:
         env:
           SHELF_READ_TOKEN: ${{ secrets.SHELF_READ_TOKEN }}
           TIMER: ${{ github.event.schedule }}
+          SYNC_ONLY: ${{ inputs.sync_only }}
         run: |
-          if [[ "$TIMER" == '17 1-23 * * *' ]]; then
+          if [[ "$TIMER" == '3-58/5 * * * *' || "$SYNC_ONLY" == 'true' ]]; then
             python3 private_shelf.py --check
           else
             python3 private_shelf.py --preflight
@@ -48,8 +54,28 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests
+      - name: Identify the public feed cycle
+        id: cycle
+        run: echo "day=$(date -u -d '17 minutes ago' +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore public metadata only
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: feed
+        continue-on-error: true
+        with:
+          path: discover.json
+          key: public-feed-v1-${{ steps.cycle.outputs.day }}-${{ hashFiles('discover.py', 'topics.json') }}
       - name: Collect public research metadata
-        run: python3 discover.py
+        if: steps.feed.outputs.cache-hit != 'true'
+        run: |
+          python3 discover.py
+          python3 -c "import json; assert json.load(open('discover.json'))['items'], 'Empty feed'"
+      - name: Save public metadata only
+        if: steps.feed.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: discover.json
+          key: public-feed-v1-${{ steps.cycle.outputs.day }}-${{ hashFiles('discover.py', 'topics.json') }}
       - run: python3 build.py --repo "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME"
       - name: Test shelf, unlock and local records with a disposable password
         run: |
@@ -112,7 +138,7 @@ jobs:
           done
           exit 1
   browser:
-    if: github.event_name != 'schedule' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'schedule' && inputs.sync_only != true && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

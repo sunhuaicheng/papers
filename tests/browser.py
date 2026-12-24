@@ -110,14 +110,20 @@ with sync_playwright() as pw:
  x['sections']=[dict(x['sections'][0],heading=f'Section {i}') for i in range(1,19)]
  x['sections'][0]['figures']=[diagram]
  x['sections'][-1]['figures']=[raster]
- data=render([x],False,'sunhuaicheng/papers','main',True).encode()
+ from private_shelf import stamp,is_current
+ marker=stamp('test-only',[])
+ data=marker+render([x],False,'sunhuaicheng/papers','main',True).replace('<!--SHELF_SYNC_TIME-->','2026-01-01 10:01').encode()
  subprocess.run(['node','seal.mjs','--stdin'],input=data,env=dict(os.environ,SHELF_PASSWORD=pwd),check=True)
  assert all(v not in Path('locked/index.html').read_text() for v in (x['title'],raster['png'],diagram['alt']))
+ assert is_current('test-only',[],Path('locked/index.html').read_bytes()[:1024])
  p=browser.new_page()
  p.set_default_timeout(15000)
  p.on('pageerror',lambda err:errors.append(str(err)))
  p.goto(Path('locked/index.html').resolve().as_uri())
  enter(pwd)
+ p.get_by_text(x['title'],exact=True).wait_for()
+ p.wait_for_selector('#syncBar')
+ assert '2026-01-01 10:01' in p.inner_text('#syncBar')
  p.get_by_text(x['title'],exact=True).click()
  p.wait_for_selector('#reader section')
  assert p.locator('#reader section').count()==18

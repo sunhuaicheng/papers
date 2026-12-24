@@ -20,9 +20,12 @@ check.setAuthTag(encrypted.subarray(-16));
 assert(Buffer.concat([check.update(encrypted.subarray(0,-16)),check.final()]).equals(page));
 // Check the output structure, since short strings may occur coincidentally in base64.
 const template=readFileSync('web/lock.html','utf8');
-const locked=template.replace('/*SEALED*/',box);
+// Copy only the opaque, fixed-format deployment marker into the public shell.
+const marker=page.subarray(0,140).toString('ascii').match(/^<!--shelf-v1:[a-f0-9]{32}:[a-f0-9]{64}-->/)?.[0]??'';
+const shell=template.replace('<head>','<head>'+marker);
+const locked=shell.replace('/*SEALED*/',box);
 assert.deepEqual(Object.keys(JSON.parse(box)),['iterations','salt','iv','data']);
-assert(locked.replace(box,'/*SEALED*/')===template);
+assert(locked.replace(box,'/*SEALED*/')===shell);
 assert(locked.includes(box) && !locked.includes('const config={"papers"'));
 rmSync('locked',{recursive:true,force:true});
 mkdirSync('locked');
