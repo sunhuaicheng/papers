@@ -2,7 +2,7 @@ name: Build reading shelf
 on:
   push:
     branches: [main]
-    paths: ['papers/**', 'web/**', 'tests/**', 'skills/publish-lecture/scripts/**', 'topics.json', 'discover.py', 'private_shelf.py', 'seal.mjs', 'build.py', '.github/workflows/pages.yml']
+    paths: ['papers/**', 'web/**', 'tests/**', 'skills/publish-lecture/scripts/**', 'topics.json', 'discover.py', 'rss.py', 'private_shelf.py', 'seal.mjs', 'build.py', '.github/workflows/pages.yml']
   workflow_dispatch:
     inputs:
       sync_only:
@@ -49,6 +49,7 @@ jobs:
       state: ${{ steps.seal.outputs.state }}
       artifact: github-pages-${{ github.run_attempt }}
       checksum: ${{ steps.seal.outputs.checksum }}
+      rss_checksum: ${{ steps.rss.outputs.checksum }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -83,7 +84,15 @@ jobs:
           node tests/ui.mjs
           node tests/lock.mjs
           rm -r locked
-      - name: Encrypt and verify the only file for Pages
+      - name: Generate RSS exclusively from public discovery metadata
+        id: rss
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 rss.py "$RUNNER_TEMP/public-rss"
+          cd "$RUNNER_TEMP/public-rss"
+          echo "checksum=$(sha256sum rss.xml feeds.opml feeds/*.xml | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Encrypt the private reader and verify the locked page
         id: seal
         env:
           SHELF_PASSWORD: ${{ secrets.SHELF_PASSWORD }}
@@ -101,6 +110,18 @@ jobs:
             echo "state=standby" >> "$GITHUB_OUTPUT"
           fi
           echo "checksum=$(sha256sum locked/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Add only the six public feeds and subscription list
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/public-rss"
+          mkdir locked/feeds
+          cp "$src/rss.xml" "$src/feeds.opml" locked/
+          for topic in antibody protein plm llm ai; do
+            cp "$src/feeds/$topic.xml" locked/feeds/
+          done
+          test "$(find locked -type f | wc -l)" -eq 8
+          test -z "$(find locked -type l)"
       - uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -132,6 +153,27 @@ jobs:
               ! grep -q 'id="localFile"' "$RUNNER_TEMP/shelf.html" &&
               echo "$EXPECTED  $RUNNER_TEMP/shelf.html" | sha256sum -c -; then
               echo "Verified protected deployment: $STATE"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Confirm all live RSS and OPML files match the verified public build
+        env:
+          SITE_URL: ${{ steps.publish.outputs.page_url }}
+          EXPECTED: ${{ needs.build.outputs.rss_checksum }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rss-live/feeds"
+          cd "$RUNNER_TEMP/rss-live"
+          for attempt in {1..5}; do
+            ok=true
+            for path in rss.xml feeds.opml feeds/{antibody,protein,plm,llm,ai}.xml; do
+              curl -fsSL --max-time 12 "${SITE_URL}${path}?build=${GITHUB_RUN_ID}-${attempt}" -o "$path" || { ok=false; break; }
+            done
+            if "$ok" && [[ "$(sha256sum rss.xml feeds.opml feeds/*.xml | sha256sum | cut -d' ' -f1)" == "$EXPECTED" ]]; then
+              echo "Verified 6 live RSS feeds and OPML against build checksums"
               exit 0
             fi
             sleep 5

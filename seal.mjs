@@ -1,4 +1,4 @@
-// Only locked/index.html is published. No dependency or network access needed.
+// Only the encrypted reader is emitted here. Public RSS is generated separately.
 import { randomBytes, pbkdf2Sync, createCipheriv, createDecipheriv } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
@@ -31,4 +31,4 @@ rmSync('locked',{recursive:true,force:true});
 mkdirSync('locked');
 writeFileSync('locked/index.html',locked);
 assert.deepEqual(readdirSync('locked'),['index.html']);
-console.log('Encrypted page round trip verified. Deployment contains one locked index only.');
+console.log('Encrypted page round trip verified. Sealing produced one locked index only.');

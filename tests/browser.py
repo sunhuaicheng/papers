@@ -39,6 +39,16 @@ with sync_playwright() as pw:
  assert not p.locator('#find').count()
  enter(pwd)
  p.wait_for_selector('.paperrow')
+ assert p.locator('link[rel="alternate"]').get_attribute('href')=='https://sunhuaicheng.github.io/papers/rss.xml'
+ p.click('#rssOpen')
+ assert p.input_value('#rssURL')=='https://sunhuaicheng.github.io/papers/rss.xml'
+ assert p.locator('#rssChoice option').count()==6
+ p.select_option('#rssChoice',label='抗体 · Antibody')
+ assert p.input_value('#rssURL')==p.locator('#rssLink').get_attribute('href')=='https://sunhuaicheng.github.io/papers/feeds/antibody.xml'
+ assert p.locator('#rssBundle').get_attribute('href').endswith('/feeds.opml')
+ p.click('#rssCopy')
+ assert any(x in p.inner_text('#rssNote') for x in ['已复制','已选中'])
+ p.click('#rssClose')
  assert p.locator('.paperrow').count()==3
  assert p.locator('#topics button').all_text_contents()[:2]==['LLM','Protein']
  p.click('#topics [data-tag="LLM"]')
@@ -96,6 +106,10 @@ with sync_playwright() as pw:
  p.click('#discover')
  p.set_viewport_size({'width':375,'height':760})
  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ p.click('#rssOpen')
+ assert p.locator('#rssDialog').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+ p.keyboard.press('Escape')
+ print('RSS picker and clipboard fallback verified on desktop and mobile')
  p.click('#tab-queue')
  assert p.locator('.paperrow').count()==1
  seal(pwd+'A')

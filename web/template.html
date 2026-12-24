@@ -5,6 +5,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<link rel="alternate" type="application/rss+xml" title="Paper Shelf · 文献发现" href="https://sunhuaicheng.github.io/papers/rss.xml">
 <title>Paper Shelf · 文献书架</title>
 <style>
 :root{--ink:#272722;--sub:#726f67;--line:#dedcd4;--paper:#faf9f5;--accent:#b5492b;--serif:Georgia,"Noto Serif SC","Songti SC","Noto Serif CJK SC",serif}
@@ -96,6 +97,15 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 #lectureFrame{display:block;background:#fffefa;width:100%;border:1px solid var(--line);border-radius:12px;height:calc(100dvh - 200px);min-height:420px}
 #lectureFrame:fullscreen{height:100%;width:100%;border:none;border-radius:0}
 @media(max-width:680px){#reader.standalone{margin:14px auto}#reader.standalone .actions{font-size:12px;gap:10px}#lectureFrame{height:calc(100dvh - 235px)}}
+#rssOpen{display:inline-flex;align-items:center;gap:6px;border:1px solid #e4c9b7;border-radius:7px;color:var(--accent);padding:6px 10px;font-size:13px;white-space:nowrap}
+#rssOpen:hover{background:#f4e8da}
+#rssDialog{overflow:auto;max-height:90dvh}
+#rssDialog a{color:var(--accent);font-size:14px}
+#rssDialog select{width:100%;padding:10px;border:1px solid var(--line);background:#fff;border-radius:8px;margin-top:6px}
+#rssDialog label{display:block;font-size:13px;font-weight:600;margin-top:18px}
+#rssDialog input{margin:6px 0 14px;font:13px ui-monospace,monospace;min-width:0}
+#rssDialog .rssFoot{border-top:1px solid var(--line);padding-top:15px;margin-top:16px}
+#rssNote{font-size:13px;min-height:1.6em;color:var(--accent);margin:8px 0}
 </style></head>
 <body>
 <header><div class="wrap bar">
@@ -108,6 +118,7 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 <label class="search"><input type="search" placeholder="搜索标题、来源、标签、年份" id="findq" aria-label="搜索候选文献"></label></div>
 <div class="tools">
 <div class="sections" role="group" aria-label="文献分区"><button id="tab-main">主库</button><button id="tab-refs">Refs</button><button id="tab-queue">待精读</button></div>
+<button id="rssOpen" aria-haspopup="dialog" aria-controls="rssDialog"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="16" r="2" fill="currentColor"/><path d="M3 9a8 8 0 0 1 8 8M3 3a14 14 0 0 1 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>RSS 订阅</button>
 <div class="actions">
 <select id="pubYear" aria-label="年份"><option value="">全部年份</option></select>
 <select id="feedFilter" aria-label="来源"><option value="">全部来源</option><option>Europe PMC</option><option>arXiv</option><option>LLM4Bio</option><option>OpenAI</option><option>DeepMind</option></select>
@@ -127,6 +138,25 @@ dialog input,dialog textarea{display:block;width:100%;background:white;border:1p
 <article id="reader" hidden></article>
 <footer class="row"><span id="status"></span><a href="https://github.com/sunhuaicheng/papers" target="_blank" rel="noopener" id="repo">GitHub ↗</a></footer>
 </main>
+<dialog id="rssDialog" aria-labelledby="rssTitle">
+<div class="row"><h2 id="rssTitle">订阅文献发现</h2><button id="rssClose" aria-label="关闭订阅窗口">关闭 ✕</button></div>
+<p>复制下方地址，粘贴到 RSS 阅读器的“添加订阅”中。点击条目可打开原文或来源页面。</p>
+<label for="rssChoice">选择订阅范围</label>
+<select id="rssChoice">
+<option value="https://sunhuaicheng.github.io/papers/rss.xml">全部方向 · 总订阅</option>
+<option value="https://sunhuaicheng.github.io/papers/feeds/antibody.xml">抗体 · Antibody</option>
+<option value="https://sunhuaicheng.github.io/papers/feeds/protein.xml">蛋白质 · Protein</option>
+<option value="https://sunhuaicheng.github.io/papers/feeds/plm.xml">蛋白质语言模型 · PLM</option>
+<option value="https://sunhuaicheng.github.io/papers/feeds/llm.xml">大语言模型 · LLM</option>
+<option value="https://sunhuaicheng.github.io/papers/feeds/ai.xml">人工智能 · AI</option>
+</select>
+<label for="rssURL">订阅地址</label><input id="rssURL" readonly spellcheck="false">
+<div class="row"><a id="rssLink" target="_blank" rel="noopener noreferrer">查看 RSS ↗</a><button class="btn" id="rssCopy">复制地址</button></div>
+<div role="status" id="rssNote"></div>
+<div class="rssFoot"><a href="https://sunhuaicheng.github.io/papers/feeds.opml" download="paper-shelf.opml" id="rssBundle">下载五个方向的 OPML</a>
+<p>批量导入只包含五个分订阅。各方向有交集，只想看一份列表可选总订阅。</p>
+<p>每日更新公开主库。私有讲义、收藏、待精读和当前筛选条件不会进入订阅。</p></div>
+</dialog>
 <dialog id="zoom" aria-labelledby="zoomTitle"><div class="row"><strong id="zoomTitle"></strong><button id="zoomClose">关闭 ✕</button></div><div id="zoomBody"><img id="zoomImg" alt=""></div>
 <div class="row" id="zoomTools"><button id="zoomPrev">← 上一图</button><span id="zoomCount" aria-live="polite"></span><button id="zoomNext">下一图 →</button></div>
 <div id="zoomCaption"></div></dialog>
@@ -342,6 +372,20 @@ function render(){
  $('reset').onclick=empty?$('add').onclick:()=>switchTab(false)
  }
 }
+function selectRSS(){
+ const link=$('rssChoice').value;
+ $('rssURL').value=link;$('rssLink').href=link;
+ $('rssNote').textContent=link.endsWith('/rss.xml')?'最近 200 条，按发表日期排序。':'本方向最近 100 条，按发表日期排序。'
+}
+$('rssOpen').onclick=()=>{selectRSS();$('rssDialog').showModal()};
+$('rssClose').onclick=()=>$('rssDialog').close();
+$('rssChoice').onchange=selectRSS;
+$('rssURL').onclick=()=>$('rssURL').select();
+$('rssCopy').onclick=async()=>{
+ const input=$('rssURL');
+ try{await navigator.clipboard.writeText(input.value);$('rssNote').textContent='已复制，可粘贴到阅读器。'}
+ catch{input.focus();input.select();$('rssNote').textContent='地址已选中，请手动复制。'}
+};
 const feed=config.discover,queueKey=key+':queue';
 let pending=[],collection='main',limit=20;
 const selectedTags=new Set();
