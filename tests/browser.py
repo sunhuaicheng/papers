@@ -139,7 +139,8 @@ with sync_playwright() as pw:
  assert 'sunhuaicheng/papers-private' in p.input_value('#prompt') and 'sections[].figures' in p.input_value('#prompt')
  prompt=p.input_value('#prompt')
  assert prompt.startswith('本次只授权同步到私有书架 sunhuaicheng/papers-private')
- assert '仅使用自定义连接器 GitHub Papers' in prompt and 'Paper Shelf v2.1' in prompt
+ assert '仅使用自定义连接器 GitHub Papers' in prompt and 'Paper Shelf v2.2' in prompt
+ assert 'verified-map.json' in prompt and '完整 Git 树' in prompt and 'literature-to-lecture v2.1' in prompt
  assert 'repo="papers-private"' in prompt and 'repo="papers"' not in prompt
  assert 'create_or_update_file' in prompt and '新建不传 sha' in prompt
  assert 'private=true' in prompt and 'visibility=private' in prompt

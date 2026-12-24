@@ -14,10 +14,22 @@
 | [publish-lecture](skills/publish-lecture) | 将配图内嵌到书架 JSON，核查后按授权同步到私有库 | [publish-lecture.zip](https://github.com/sunhuaicheng/papers/raw/refs/heads/main/downloads/publish-lecture.zip) |
 
 1. 分别解压两个 ZIP。在 Biomni 的 **Skills → New skill → Upload skill** 中，依次选择直接包含 `SKILL.md` 的文件夹，保留里面的脚本与参考资料。
-2. 在 **Project settings → Auto attached skills** 里移除同名旧版的关联，选择两份标有 **Paper Shelf v2.1** 的技能，然后新建任务。旧任务会继续使用之前挂载的版本。[Biomni 安装说明](https://docs.biomni.phylo.bio/features/skills-and-capabilities)
+2. 在 **Project settings → Auto attached skills** 里移除同名旧版的关联，选择 **literature-to-lecture v2.1** 和 **publish-lecture v2.2**，然后新建任务。旧任务会继续使用之前挂载的版本。[Biomni 安装说明](https://docs.biomni.phylo.bio/features/skills-and-capabilities)
 3. 只精读时无需 GitHub 写入权限。需要同步时，按下文配置 GitHub Papers，在新任务中说明“精读这篇论文，核对 PDF 和网页配图后同步到私有书架”。提交前确认目标为 `sunhuaicheng/papers-private` 的 `main` 分支。公开库 `papers` 只提供技能和网站代码，不接收个人讲义。
 
 Biomni 会在云端处理论文并使用账户额度。精读技能基于 [Hronrad/literature-to-lecture](https://github.com/Hronrad/literature-to-lecture/tree/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f)。
+
+### 大文件或目录读取失败时
+
+当连接器无法读取目录数组或无法传完整图片时，保留原文件。下载讲义 JSON 和单独的 `verified-map.json`，放在同一文件夹。不要上传图表清单。桌面脚本只新建，不覆盖，不保管令牌。它会核对图数、图源和文件摘要，读取私有 Git 树查重，经 GitHub CLI 传输文件，再逐字节回读确认。图文内容仍需在 Biomni 对照原稿复核。
+
+在自己的电脑上使用 Python 3.10+ 和已登录 github.com 的 [GitHub CLI](https://cli.github.com/)，解压 [publish-lecture.zip](https://github.com/sunhuaicheng/papers/raw/refs/heads/main/downloads/publish-lecture.zip)。在含 `SKILL.md` 的 publish-lecture 文件夹里，用真实路径和打包回执摘要替代以下占位符。去掉 `--submit` 时只检查，不写入。
+
+```sh
+python scripts/sync_private.py "路径/讲义文件名.json" --sha256 打包回执的SHA256 --submit
+```
+
+不用命令行时，查重后也可以[手动上传单个讲义 JSON](https://github.com/sunhuaicheng/papers-private/upload/main/papers)。不要提交到公开仓库。
 
 <a id="private-sync"></a>
 ## 私有讲义同步

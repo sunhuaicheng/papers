@@ -1,13 +1,13 @@
 ---
 name: publish-lecture
-description: Paper Shelf v2.1。把 literature-to-lecture 完成的配图讲义转换为带图网页 JSON，核对 PDF 每张教学图并可在用户明确授权后通过 GitHub Papers 私有同步。支持已有讲义补图和失败续传。
+description: Paper Shelf v2.2。把 literature-to-lecture 完成的配图讲义转换为带图网页 JSON，核对 PDF 每张教学图并可在用户明确授权后通过 GitHub Papers 私有同步。支持已有讲义补图和失败续传。
 ---
 
 # 交付可离线阅读的配图讲义
 
 ## 先判断交付方式
 
-v2.1 兼容书架上标注 v2 的配图指令。
+v2.2 与 literature-to-lecture v2.1 配套。精读技能里对 publish-lecture v2.1 的交接仍有效，由本版负责提交。
 
 | 用户要求 | 执行动作 |
 |---|---|
@@ -15,7 +15,7 @@ v2.1 兼容书架上标注 v2 的配图指令。
 | 给私有库已有讲义补图或修订 | 核对原文、已授权的改动和旧文件 SHA，再更新同一路径。 |
 | 只精读、只下载、明确不上传或没有同步授权 | 设 `status=local`，不调用 GitHub。 |
 
-以本次用户明确指令为准，从精读技能交接过来的同一次授权有效。只写“GitHub”且目标不明时不猜测，先确认是否指私有书架。下方的打包脚本只生成本地文件，私有同步还要执行末尾的 MCP 提交和回读。
+以本次用户明确指令为准，从精读技能交接过来的同一次授权有效。只写“GitHub”且目标不明时不猜测，先确认是否指私有书架。打包脚本只生成本地文件。远程写入须单独验证。客户端不支持整份文件时优先交付原件，避免重复调用。
 
 ## 先确定任务
 
@@ -46,7 +46,7 @@ v2.1 兼容书架上标注 v2 的配图指令。
 
 ## 打包与验收
 
-1. 使用由阅读阶段独立完成的 figures-map.json，每张图记录 page、section、figure、source、checked，前三项从 1 计数，figure 为本节中的序号。整篇按共同阅读顺序排列。核对 PDF 和覆盖表，未查验不得标 true。禁止从成品倒推清单来掩盖漏图。
+1. 先区分两份清单。原文图、表、公式及文字覆盖记在 coverage.json。单独列出实际教学图，不得把文字覆盖行当图片，或把 checked=false 的行直接删掉冒充验收。使用由阅读阶段独立完成的 figures-map.json，每张图记录 page、section、figure、source、checked，前三项从 1 计数，figure 为本节中的序号。整篇按共同阅读顺序排列。核对 PDF 和覆盖表，未查验不得标 true。禁止从成品倒推清单来掩盖漏图。
 2. 在 Biomni 任务本地运行下列命令。需要 Python 3.10+、PyMuPDF 和 Pillow。路径换为实际文件，输出为独立新文件。仅以本次退出码为 0 的结果为准，保留打印的页数、图数、字节数和 SHA256。
 
 ```sh
@@ -54,7 +54,8 @@ python scripts/pack.py draft.json figures-map.json lecture.pdf author-year-paper
 ```
 
 3. 打开同名离线 HTML，等待标题为 OK N / N，分别在手机宽度和桌面逐张查图。核对 PDF 每张图、子面板、每节正文、标题、正负号、对照组、公式、脚注和出处。图形不得重叠、被裁掉或依赖外部资源。若无浏览器，先在本地用其他可用渲染器完成等价检查，交付时说明差异。禁止把脚本通过当作内容核查。文件超过 2,000,000 字节时优化图像或矢量重绘并复查，不能静默删图。缺图、含外链、核对失败或没有可用渲染器时停止同步。
-4. 仅本机模式到此为止。告知用户在书架“添加文献”导入 JSON。保留配图 PDF 与 JSON 下载。私有同步只传单个最终 JSON。
+4. 从实际文件统计原始字节、每节图数、PNG 内部 Base64 字符总数、SHA256。不要把整份 JSON 传输时的外层编码长度当作图片字符数。已通过核查的逐图清单另存为 verified-map.json，和最终 JSON 放同一目录，供本人下载。清单行数必须等于图数，报告哪一节未匹配。在本地保留覆盖表，不上传清单或覆盖表。
+5. 仅本机模式到此为止。告知用户在书架“添加文献”导入 JSON。保留配图 PDF 与 JSON 下载。私有同步只传单个最终 JSON。
 
 ## 提交到私有仓库
 
@@ -62,21 +63,31 @@ python scripts/pack.py draft.json figures-map.json lecture.pdf author-year-paper
 
 ### 1. 确认目标，检查是否已有讲义
 
-按顺序调用同一连接器的工具。第一个工具必须返回精确匹配的 `full_name=sunhuaicheng/papers-private`、`private=true` 和 `visibility=private`。第二个工具必须能读取 main 的 papers 目录。任一步失败都停止写入，不能将 404 直接当成文件不存在。
-
-`search_repositories`
+先用同一连接器的 `search_repositories`，必须确认唯一精确匹配 `full_name=sunhuaicheng/papers-private`、`private=true`、`visibility=private`、默认分支 main。读权限和账户 push 标记不能证明本次写入成功。
 
 ```json
 {"query":"papers-private in:name user:sunhuaicheng is:private","minimal_output":false}
 ```
 
-`get_file_contents`
+**先检查传输能力**。使用已挂载技能包中的脚本，避免把 GitHub 的 blob 元数据当成脚本内容。检查当前工具实际声明的输入。如果工具只接受内联字符串、必须让模型复述长串 PNG 编码且没有受支持的程序化传入机制，就直接走下方「完整文件交接」。不要压图碰运气、拆散成临时提交、换成 push_files、删图或谎称调用成功。不要因传输限制误报 403。2 MB 是书架文件上限，不能据此推断 MCP 的上限。
 
-```json
-{"owner":"sunhuaicheng","repo":"papers-private","ref":"refs/heads/main","path":"papers/"}
-```
+**能够无损传输时才继续查重**。按可用接口任选一条完整路径，不强制使用数组接口。
 
-目录只列文件，不能证明 DOI 唯一。读取相应 JSON 核对规范 DOI、URL、原题、版本及文件名。相同文件返回已有链接，不重复提交。不同版本、同名不同文章或无法查重时先报告差异。新建不得覆盖已有讲义或通过换名绕开查重。
+- 如果同一连接器确实支持读 Git 树，读取 main 的完整递归树，要求 truncated=false，筛选 papers/ 下的普通 JSON 文件。接口支持对象型目录响应时也可使用完整 entries。
+- 若连接器支持数组目录响应，才用 get_file_contents(owner="sunhuaicheng", repo="papers-private", ref="refs/heads/main", path="papers/")。若此客户端曾报数组与字典不匹配，跳过该接口。禁止臆造工具或参数。没有可用的完整清单接口时走「完整文件交接」。
+- 对照已有文件的规范 DOI、原文 URL、原题、版本及文件名。完全一致时不重传。路径读取 404、路径历史为空、单独读到 README 或搜索无结果均不足以排除重复。无法完整核对时停止 MCP 写入。不同版本或同名冲突时不覆盖，不换名绕过。
+
+### 完整文件交接
+
+已授权同步但受目录或传输限制时，报告“尚未提交”，交付原始 `<slug>.json` 和 `verified-map.json`、节数、实际图数及 SHA256。不要让用户重新精读。必须是通过图文核验的文件。给出以下任选方式，用户完成后通过原路径复查，不再发起第二次提交。
+
+1. 在用户自己的电脑上，下载[完整发布包](https://github.com/sunhuaicheng/papers/raw/refs/heads/main/downloads/publish-lecture.zip)并解压。用户使用已登录 github.com 的 GitHub CLI 和 Python 3.10+，在 publish-lecture 目录运行下列命令，把两个占位符替换成真实值，清单与 JSON 同目录。去掉 --submit 只读检查。仅新建。它通过 Git 树和文件对象查重，从标准输入传输并按实际提交逐字节回读。不要在 Biomni 里运行此桌面工具，不索取任何凭据。
+
+   ```sh
+   python scripts/sync_private.py "<slug>.json" --sha256 <打包回执中的SHA256> --submit
+   ```
+
+2. 若不用命令行，核实无同名或同篇讲义后，在[私有目录](https://github.com/sunhuaicheng/papers-private/upload/main/papers)只上传最终讲义 JSON。不要上传清单、源文件或 PDF。若仓库或检查结果有疑问，不要写入。
 
 ### 2. 用完整文件调用 create_or_update_file
 
@@ -113,6 +124,6 @@ args = {
 
 从写入结果取得实际提交 SHA。调用 `get_file_contents`，沿用上面的 `owner`、`repo` 和文件 `path`，将本次 **commit SHA** 传给读取工具的 `sha`，省略 `ref`。将回读的实际文件字节与本地最终 JSON 的 SHA256 对比，并核对标题、原文链接、节数、每节图数。若只返回文件元数据或截断内容，报告“已提交，回读未核实”，不得假称内容一致。
 
-按实际结果交付简短回执，含状态、文件路径、章节数、图数、实际的私有提交链接（`https://github.com/sunhuaicheng/papers-private/commit/<commit-sha>`）及阅读链接（`https://sunhuaicheng.github.io/papers/#<slug>`）。提交完成后由书架定时同步，只有实际确认网站内容后才报告已上线。未提交时不编造链接。
+按实际结果交付简短回执，含状态、文件路径、章节数、图数、实际的私有提交链接（`https://github.com/sunhuaicheng/papers-private/commit/<commit-sha>`）及阅读链接（`https://sunhuaicheng.github.io/papers/#<slug>`）。提交完成后由书架自动同步，只有实际确认网站内容后才报告已上线。未提交时不编造链接。
 
 遇到 401、403、404、409、422、超时或状态不明时停止写入，保留已校验的下载件，列明失败步骤和错误码。若请求可能已送达，先只读查询远端并核对内容。回读失败不得重复推送。用户要求重试时只续传已核验的文件，无需重新精读。
