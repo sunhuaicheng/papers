@@ -1,6 +1,6 @@
-# Paper Shelf v2.1 配图精读
+# Paper Shelf v3.0 配图精读
 
-原始项目 [Hronrad/literature-to-lecture](https://github.com/Hronrad/literature-to-lecture/tree/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f)。保留原参考资料与核查脚本。新增单篇中文精读、双格式配图交接与图表清单。请与同目录下的 publish-lecture v2.1 配套使用。书架预设页数，其他场景按原版询问。
+原始项目 [Hronrad/literature-to-lecture](https://github.com/Hronrad/literature-to-lecture/tree/831d6f0dde52be9a88af8cbdea5ad5f9ad96a59f)。保留原参考资料与核查脚本。新增单篇中文精读、独立 HTML 和 PDF 配图交接与图表清单。请与同目录下的 publish-lecture v3.0 配套使用。书架预设页数，其他场景按原版询问。
 
 # Literature to Lecture · 从文献到讲义
 
