@@ -73,7 +73,8 @@ with sync_playwright() as pw:
  p.set_input_files('#localFile',{'name':'demo.json','mimeType':'application/json','buffer':json.dumps(x).encode()})
  p.wait_for_selector('#reader h1')
  def check_images():
-  p.wait_for_function("document.querySelectorAll('figure img').length===2 && [...document.querySelectorAll('figure img')].every(i=>i.complete&&i.naturalWidth>0)")
+  p.wait_for_selector("figure img")
+  assert p.locator("figure img").evaluate_all("async images=>{await Promise.all(images.map(i=>i.decode()));return images.length===2&&images.every(i=>i.naturalWidth>0)}")
   assert p.locator('#reader img').count()==2 and p.locator('figcaption img').count()==0
   p.locator('figure button').first.click()
   p.wait_for_selector('#zoom[open] img')
@@ -181,7 +182,8 @@ with sync_playwright() as pw:
  import_html(raw_html.replace(b'<section>',b'<section onclick="alert(0)">'))
  p.wait_for_selector('#importError:not(:empty)')
  import_html(raw_html.replace(b'example.org/sample',b'example.org/another'))
- p.wait_for_function('location.hash.startsWith("#local_")')
+ p.wait_for_selector('#removeLocal')
+ assert p.evaluate('location.hash').startswith('#local_')
  check_html()
  p.click('#lock');p.wait_for_selector('#pass')
  assert meta['title'] not in p.evaluate('JSON.stringify(localStorage)')
